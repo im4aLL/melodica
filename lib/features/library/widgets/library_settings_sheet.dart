@@ -55,18 +55,13 @@ Future<void> showLibrarySettingsSheet({
                     vertical: MelodicaSpacing.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: isSelected ? colors.accentSoft : colors.surface,
+                    color: isSelected ? colors.accent : colors.surface,
                     borderRadius: MelodicaRadii.pillRadius,
-                    border: Border.all(
-                      color:
-                          isSelected ? colors.accent : colors.borderHairline,
-                      width: MelodicaSpacing.hairline,
-                    ),
                   ),
                   child: Text(
                     state.label,
                     style: MelodicaTypography.labelMedium.copyWith(
-                      color: isSelected ? colors.accent : colors.textPrimary,
+                      color: isSelected ? colors.onAccent : colors.textPrimary,
                     ),
                   ),
                 ),
@@ -88,10 +83,6 @@ Future<void> showLibrarySettingsSheet({
               decoration: BoxDecoration(
                 color: colors.surface,
                 borderRadius: MelodicaRadii.card,
-                border: Border.all(
-                  color: colors.borderHairline,
-                  width: MelodicaSpacing.hairline,
-                ),
               ),
               child: Row(
                 children: <Widget>[
@@ -100,7 +91,7 @@ Future<void> showLibrarySettingsSheet({
                         ? Icons.light_mode_rounded
                         : Icons.dark_mode_rounded,
                     size: 20,
-                    color: colors.accent,
+                    color: colors.textPrimary,
                   ),
                   const SizedBox(width: MelodicaSpacing.sm),
                   Expanded(

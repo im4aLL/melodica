@@ -10,7 +10,6 @@ import '../../core/models/track.dart';
 import '../../core/widgets/artwork_frame.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/pressable_scale.dart';
-import '../../core/widgets/translucent_surface.dart';
 import '../player/mock_playback_controller.dart';
 
 /// Phase 1 Playlists tab screen displaying smart and user playlists.
@@ -76,7 +75,10 @@ class PlaylistsTabScreen extends StatelessWidget {
             ),
             itemCount: playlists.length,
             separatorBuilder: (BuildContext context, int index) {
-              return const SizedBox(height: MelodicaSpacing.listItemGap);
+              return Divider(
+                height: MelodicaSpacing.hairline,
+                color: colors.borderHairline,
+              );
             },
             itemBuilder: (BuildContext context, int index) {
               final Playlist playlist = playlists[index];
@@ -85,8 +87,10 @@ class PlaylistsTabScreen extends StatelessWidget {
               return PressableScale(
                 semanticLabel: 'Open playlist ${playlist.name}',
                 onTap: () => _openPlaylist(context, playlist),
-                child: TranslucentSurface(
-                  padding: const EdgeInsets.all(MelodicaSpacing.md),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: MelodicaSpacing.sm,
+                  ),
                   child: Row(
                     children: <Widget>[
                       ArtworkFrame(
@@ -120,7 +124,8 @@ class PlaylistsTabScreen extends StatelessWidget {
                       ),
                       Icon(
                         Icons.chevron_right_rounded,
-                        color: colors.textSecondary,
+                        color: colors.textMuted,
+                        size: 20,
                       ),
                     ],
                   ),
@@ -182,15 +187,20 @@ class _PlaylistPreviewPage extends StatelessWidget {
               ),
               itemCount: tracks.length,
               separatorBuilder: (BuildContext context, int index) {
-                return const SizedBox(height: MelodicaSpacing.listItemGap);
+                return Divider(
+                  height: MelodicaSpacing.hairline,
+                  color: colors.borderHairline,
+                );
               },
               itemBuilder: (BuildContext context, int index) {
                 final Track track = tracks[index];
 
                 return PressableScale(
                   onTap: () => controller.playTrack(track, queue: tracks),
-                  child: TranslucentSurface(
-                    padding: const EdgeInsets.all(MelodicaSpacing.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: MelodicaSpacing.sm,
+                    ),
                     child: Row(
                       children: <Widget>[
                         const ArtworkFrame(size: 44),

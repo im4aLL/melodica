@@ -305,6 +305,8 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
     required List<ArtistSummary> artists,
     required double bottomInset,
   }) {
+    final MelodicaColors colors = context.melodicaColors;
+
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(
         MelodicaSpacing.screenHorizontal,
@@ -315,7 +317,10 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
       sliver: SliverList.separated(
         itemCount: artists.length,
         separatorBuilder: (BuildContext context, int index) {
-          return const SizedBox(height: MelodicaSpacing.listItemGap);
+          return Divider(
+            height: MelodicaSpacing.hairline,
+            color: colors.borderHairline,
+          );
         },
         itemBuilder: (BuildContext context, int index) {
           final ArtistSummary artist = artists[index];
@@ -366,9 +371,9 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
       sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
-          mainAxisSpacing: MelodicaSpacing.sm,
-          crossAxisSpacing: MelodicaSpacing.sm,
-          childAspectRatio: 0.78,
+          mainAxisSpacing: MelodicaSpacing.md,
+          crossAxisSpacing: MelodicaSpacing.md,
+          childAspectRatio: 0.76,
         ),
         delegate: SliverChildBuilderDelegate(
           (BuildContext context, int index) {
@@ -390,6 +395,8 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
     required String? activeTrackId,
     required double bottomInset,
   }) {
+    final MelodicaColors colors = context.melodicaColors;
+
     return <Widget>[
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(
@@ -419,7 +426,10 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
         sliver: SliverList.separated(
           itemCount: sortedSongs.length,
           separatorBuilder: (BuildContext context, int index) {
-            return const SizedBox(height: MelodicaSpacing.listItemGap);
+            return Divider(
+              height: MelodicaSpacing.hairline,
+              color: colors.borderHairline,
+            );
           },
           itemBuilder: (BuildContext context, int index) {
             final Track track = sortedSongs[index];
@@ -443,7 +453,7 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
   }
 }
 
-/// Compact pill icon button used in the Library [EditorialHeader] actions.
+/// Flat icon button used in the Library [EditorialHeader] actions.
 class _HeaderIconPill extends StatelessWidget {
   /// Creates a [_HeaderIconPill].
   const _HeaderIconPill({
@@ -463,22 +473,11 @@ class _HeaderIconPill extends StatelessWidget {
     return PressableScale(
       semanticLabel: semanticLabel,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: MelodicaSpacing.sm,
-          vertical: MelodicaSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: MelodicaRadii.pillRadius,
-          border: Border.all(
-            color: colors.borderHairline,
-            width: MelodicaSpacing.hairline,
-          ),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.all(MelodicaSpacing.xs),
         child: Icon(
           icon,
-          size: 18,
+          size: 22,
           color: colors.textPrimary,
         ),
       ),
@@ -507,26 +506,22 @@ class _PreviewStateBanner extends StatelessWidget {
         vertical: MelodicaSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: colors.accentSoft,
+        color: colors.surface,
         borderRadius: MelodicaRadii.card,
-        border: Border.all(
-          color: colors.accent.withValues(alpha: 0.4),
-          width: MelodicaSpacing.hairline,
-        ),
       ),
       child: Row(
         children: <Widget>[
           Icon(
             Icons.visibility_outlined,
             size: 16,
-            color: colors.accent,
+            color: colors.textSecondary,
           ),
           const SizedBox(width: MelodicaSpacing.xs),
           Expanded(
             child: Text(
               'Dev preview: ${viewState.label}',
               style: MelodicaTypography.labelMedium.copyWith(
-                color: colors.accent,
+                color: colors.textPrimary,
               ),
             ),
           ),
@@ -537,6 +532,7 @@ class _PreviewStateBanner extends StatelessWidget {
               'Reset',
               style: MelodicaTypography.labelMedium.copyWith(
                 color: colors.textPrimary,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

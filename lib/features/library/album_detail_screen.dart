@@ -11,7 +11,6 @@ import '../../core/models/track.dart';
 import '../../core/widgets/artwork_frame.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/pressable_scale.dart';
-import '../../core/widgets/translucent_surface.dart';
 import '../player/mock_playback_controller.dart';
 import 'library_models.dart';
 import 'widgets/track_list_tile.dart';
@@ -103,8 +102,9 @@ class AlbumDetailScreen extends StatelessWidget {
                       sliver: SliverList.separated(
                         itemCount: liveTracks.length,
                         separatorBuilder: (BuildContext context, int index) {
-                          return const SizedBox(
-                            height: MelodicaSpacing.listItemGap,
+                          return Divider(
+                            height: MelodicaSpacing.hairline,
+                            color: colors.borderHairline,
                           );
                         },
                         itemBuilder: (BuildContext context, int index) {
@@ -182,131 +182,123 @@ class _AlbumHeroCard extends StatelessWidget {
     final String trackWord = tracks.length == 1 ? 'track' : 'tracks';
     final bool isEmpty = tracks.isEmpty;
 
-    return TranslucentSurface(
-      tintColor: palette.primaryAccent,
-      padding: const EdgeInsets.all(MelodicaSpacing.md),
-      child: Column(
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              ArtworkFrame(
-                size: 108,
-                borderRadius: MelodicaRadii.artworkLarge,
-                placeholderTint: palette.primaryAccent,
+    return Column(
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            ArtworkFrame(
+              size: 108,
+              borderRadius: MelodicaRadii.artworkLarge,
+              placeholderTint: palette.primaryAccent,
+            ),
+            const SizedBox(width: MelodicaSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    album.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: MelodicaTypography.headline.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: MelodicaSpacing.xxs),
+                  Text(
+                    album.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MelodicaTypography.bodyLarge.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: MelodicaSpacing.xs),
+                  Text(
+                    '${tracks.length} $trackWord - ${Track.formatDuration(totalDuration)}',
+                    style: MelodicaTypography.timestamp.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: MelodicaSpacing.md),
+            ),
+          ],
+        ),
+        const SizedBox(height: MelodicaSpacing.md),
+        Opacity(
+          opacity: isEmpty ? 0.45 : 1.0,
+          child: Row(
+            children: <Widget>[
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      album.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: MelodicaTypography.headline.copyWith(
-                        color: colors.textPrimary,
-                      ),
+                child: PressableScale(
+                  semanticLabel: 'Play album',
+                  onTap: onPlay,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: MelodicaSpacing.sm,
                     ),
-                    const SizedBox(height: MelodicaSpacing.xxs),
-                    Text(
-                      album.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MelodicaTypography.bodyLarge.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                    decoration: BoxDecoration(
+                      color: colors.accent,
+                      borderRadius: MelodicaRadii.pillRadius,
                     ),
-                    const SizedBox(height: MelodicaSpacing.xs),
-                    Text(
-                      '${tracks.length} $trackWord - ${Track.formatDuration(totalDuration)}',
-                      style: MelodicaTypography.timestamp.copyWith(
-                        color: colors.textMuted,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(
+                          Icons.play_arrow_rounded,
+                          size: 20,
+                          color: colors.onAccent,
+                        ),
+                        const SizedBox(width: MelodicaSpacing.xxs),
+                        Text(
+                          'Play',
+                          style: MelodicaTypography.labelMedium.copyWith(
+                            color: colors.onAccent,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: MelodicaSpacing.sm),
+              Expanded(
+                child: PressableScale(
+                  semanticLabel: 'Shuffle album',
+                  onTap: onShuffle,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: MelodicaSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: MelodicaRadii.pillRadius,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(
+                          Icons.shuffle_rounded,
+                          size: 18,
+                          color: colors.textPrimary,
+                        ),
+                        const SizedBox(width: MelodicaSpacing.xs),
+                        Text(
+                          'Shuffle',
+                          style: MelodicaTypography.labelMedium.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: MelodicaSpacing.md),
-          Opacity(
-            opacity: isEmpty ? 0.45 : 1.0,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: PressableScale(
-                    semanticLabel: 'Play album',
-                    onTap: onPlay,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: MelodicaSpacing.sm,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.accent,
-                        borderRadius: MelodicaRadii.pillRadius,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Icon(
-                            Icons.play_arrow_rounded,
-                            size: 20,
-                            color: colors.onAccent,
-                          ),
-                          const SizedBox(width: MelodicaSpacing.xxs),
-                          Text(
-                            'Play',
-                            style: MelodicaTypography.labelMedium.copyWith(
-                              color: colors.onAccent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: MelodicaSpacing.sm),
-                Expanded(
-                  child: PressableScale(
-                    semanticLabel: 'Shuffle album',
-                    onTap: onShuffle,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: MelodicaSpacing.sm,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceElevated,
-                        borderRadius: MelodicaRadii.pillRadius,
-                        border: Border.all(
-                          color: colors.borderHairline,
-                          width: MelodicaSpacing.hairline,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Icon(
-                            Icons.shuffle_rounded,
-                            size: 18,
-                            color: colors.textPrimary,
-                          ),
-                          const SizedBox(width: MelodicaSpacing.xs),
-                          Text(
-                            'Shuffle',
-                            style: MelodicaTypography.labelMedium.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

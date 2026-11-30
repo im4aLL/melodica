@@ -9,10 +9,9 @@ import '../../../core/fixtures/mock_fixtures.dart';
 import '../../../core/models/album_palette.dart';
 import '../../../core/widgets/artwork_frame.dart';
 import '../../../core/widgets/pressable_scale.dart';
-import '../../../core/widgets/translucent_surface.dart';
 import '../library_models.dart';
 
-/// Artist row card displayed in the Library Artists segment.
+/// Flat artist row displayed in the Library Artists segment.
 class ArtistRowCard extends StatelessWidget {
   /// Creates an [ArtistRowCard].
   const ArtistRowCard({
@@ -35,13 +34,12 @@ class ArtistRowCard extends StatelessWidget {
     return PressableScale(
       semanticLabel: 'Open artist ${artist.name}',
       onTap: onTap,
-      child: TranslucentSurface(
-        tintColor: palette.primaryAccent,
-        padding: const EdgeInsets.all(MelodicaSpacing.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: MelodicaSpacing.sm),
         child: Row(
           children: <Widget>[
             ArtworkFrame(
-              size: 52,
+              size: 48,
               borderRadius: MelodicaRadii.pillRadius,
               placeholderTint: palette.primaryAccent,
               placeholderIcon: Icons.person_rounded,
@@ -73,7 +71,8 @@ class ArtistRowCard extends StatelessWidget {
             ),
             Icon(
               Icons.chevron_right_rounded,
-              color: colors.textSecondary,
+              color: colors.textMuted,
+              size: 20,
             ),
           ],
         ),
@@ -82,7 +81,7 @@ class ArtistRowCard extends StatelessWidget {
   }
 }
 
-/// Album grid card displayed in the Library Albums segment.
+/// Borderless album tile displayed in the Library Albums segment.
 class AlbumGridCard extends StatelessWidget {
   /// Creates an [AlbumGridCard].
   const AlbumGridCard({
@@ -106,57 +105,51 @@ class AlbumGridCard extends StatelessWidget {
     return PressableScale(
       semanticLabel: 'Open album ${album.title}',
       onTap: onTap,
-      child: TranslucentSurface(
-        tintColor: palette.primaryAccent,
-        padding: const EdgeInsets.all(MelodicaSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: LayoutBuilder(
-                    builder: (
-                      BuildContext context,
-                      BoxConstraints constraints,
-                    ) {
-                      return ArtworkFrame(
-                        size: constraints.biggest.shortestSide,
-                        borderRadius: MelodicaRadii.card,
-                        placeholderTint: palette.primaryAccent,
-                      );
-                    },
-                  ),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: LayoutBuilder(
+                builder: (
+                  BuildContext context,
+                  BoxConstraints constraints,
+                ) {
+                  return ArtworkFrame(
+                    size: constraints.biggest.shortestSide,
+                    borderRadius: MelodicaRadii.card,
+                    placeholderTint: palette.primaryAccent,
+                  );
+                },
               ),
             ),
-            const SizedBox(height: MelodicaSpacing.sm),
-            Text(
-              album.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: MelodicaTypography.titleMedium.copyWith(
-                color: colors.textPrimary,
-              ),
+          ),
+          const SizedBox(height: MelodicaSpacing.xs),
+          Text(
+            album.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MelodicaTypography.titleMedium.copyWith(
+              color: colors.textPrimary,
             ),
-            const SizedBox(height: 2),
-            Text(
-              '${album.artist} - ${album.tracks.length} $trackWord',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: MelodicaTypography.bodySmall.copyWith(
-                color: colors.textSecondary,
-              ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${album.artist} - ${album.tracks.length} $trackWord',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MelodicaTypography.bodySmall.copyWith(
+              color: colors.textSecondary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Custom sort selector strip for the Library Songs segment.
+/// Flat borderless sort selector strip for the Library Songs segment.
 class SongSortBar extends StatelessWidget {
   /// Creates a [SongSortBar].
   const SongSortBar({
@@ -200,17 +193,14 @@ class SongSortBar extends StatelessWidget {
                     vertical: MelodicaSpacing.xxs + 2,
                   ),
                   decoration: BoxDecoration(
-                    color: isSelected ? colors.accentSoft : colors.surface,
+                    color: isSelected ? colors.accent : colors.surface,
                     borderRadius: MelodicaRadii.pillRadius,
-                    border: Border.all(
-                      color: isSelected ? colors.accent : colors.borderHairline,
-                      width: MelodicaSpacing.hairline,
-                    ),
                   ),
                   child: Text(
                     order.label,
                     style: MelodicaTypography.labelSmall.copyWith(
-                      color: isSelected ? colors.accent : colors.textSecondary,
+                      color:
+                          isSelected ? colors.onAccent : colors.textSecondary,
                     ),
                   ),
                 ),

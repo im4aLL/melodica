@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/pressable_scale.dart';
-import '../../core/widgets/translucent_surface.dart';
 import '../theme/melodica_colors.dart';
 import '../theme/melodica_motion.dart';
 import '../theme/melodica_radii.dart';
@@ -10,11 +9,8 @@ import '../theme/melodica_typography.dart';
 import 'melodica_tab.dart';
 import 'melodica_tab_icon.dart';
 
-/// Custom 4-tab bottom navigation bar with bespoke vector icons, active pill
-/// styling, and tactile press feedback.
-///
-/// Replaces stock Material `NavigationBar` to preserve Melodica's flat,
-/// translucent, hairline-bordered aesthetic.
+/// Custom flat 4-tab bottom navigation bar with bespoke vector icons,
+/// monochrome tonal active pill, and tactile press feedback.
 class MelodicaBottomNavBar extends StatelessWidget {
   /// Creates a [MelodicaBottomNavBar].
   const MelodicaBottomNavBar({
@@ -33,11 +29,9 @@ class MelodicaBottomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
 
-    return TranslucentSurface(
-      enableBlur: true,
-      borderRadius: MelodicaRadii.card,
+    return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: MelodicaSpacing.xs,
+        horizontal: MelodicaSpacing.sm,
         vertical: MelodicaSpacing.xs,
       ),
       child: Row(
@@ -75,7 +69,7 @@ class _NavBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color foreground = isActive ? colors.accent : colors.textMuted;
+    final Color foreground = isActive ? colors.textPrimary : colors.textMuted;
 
     return PressableScale(
       semanticLabel: '${tab.label} tab',
@@ -89,7 +83,7 @@ class _NavBarItem extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: isActive ? colors.accentSoft : Colors.transparent,
-          borderRadius: MelodicaRadii.artwork,
+          borderRadius: MelodicaRadii.pillRadius,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

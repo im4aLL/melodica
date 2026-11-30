@@ -67,19 +67,14 @@ class QuickAccessStrip extends StatelessWidget {
                       vertical: MelodicaSpacing.xxs + 2,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? colors.accentSoft : colors.surface,
+                      color: isSelected ? colors.accent : colors.surface,
                       borderRadius: MelodicaRadii.pillRadius,
-                      border: Border.all(
-                        color:
-                            isSelected ? colors.accent : colors.borderHairline,
-                        width: MelodicaSpacing.hairline,
-                      ),
                     ),
                     child: Text(
                       filter.label,
                       style: MelodicaTypography.labelMedium.copyWith(
                         color:
-                            isSelected ? colors.accent : colors.textSecondary,
+                            isSelected ? colors.onAccent : colors.textSecondary,
                       ),
                     ),
                   ),
@@ -133,9 +128,6 @@ class QuickAccessStrip extends StatelessWidget {
                     semanticLabel: 'Quick play ${track.title}',
                     onTap: () => onTapTrack(track),
                     child: TranslucentSurface(
-                      tintColor: isCurrent ? palette.primaryAccent : null,
-                      borderColor:
-                          isCurrent ? colors.accent : colors.borderHairline,
                       padding: const EdgeInsets.all(MelodicaSpacing.xs),
                       child: Row(
                         children: <Widget>[
@@ -155,9 +147,10 @@ class QuickAccessStrip extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style:
                                       MelodicaTypography.titleMedium.copyWith(
-                                    color: isCurrent
-                                        ? colors.accent
-                                        : colors.textPrimary,
+                                    color: colors.textPrimary,
+                                    fontWeight: isCurrent
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
                                   ),
                                 ),
                                 const SizedBox(height: 2),

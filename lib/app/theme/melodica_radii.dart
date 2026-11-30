@@ -5,17 +5,17 @@ abstract final class MelodicaRadii {
   /// 6px extra-small radius for compact badges and small artwork.
   static const double xs = 6;
 
-  /// 10px small radius for track row thumbnails and input fields.
-  static const double sm = 10;
+  /// 8px small radius for track row thumbnails and compact controls.
+  static const double sm = 8;
 
-  /// 14px medium radius for cards, tiles, and mini-player container.
-  static const double md = 14;
+  /// 12px medium radius for flat cards, inputs, and tiles.
+  static const double md = 12;
 
-  /// 20px large radius for featured cards and album artwork frames.
-  static const double lg = 20;
+  /// 16px large radius for featured cards and album artwork frames.
+  static const double lg = 16;
 
-  /// 28px extra-large radius for modal bottom sheets.
-  static const double xl = 28;
+  /// 24px extra-large radius for modal bottom sheets.
+  static const double xl = 24;
 
   /// Full pill radius for segmented controls and chips.
   static const double pill = 999;

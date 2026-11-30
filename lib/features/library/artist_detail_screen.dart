@@ -11,7 +11,6 @@ import '../../core/models/track.dart';
 import '../../core/widgets/artwork_frame.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/pressable_scale.dart';
-import '../../core/widgets/translucent_surface.dart';
 import '../player/mock_playback_controller.dart';
 import 'album_detail_screen.dart';
 import 'library_models.dart';
@@ -154,8 +153,9 @@ class ArtistDetailScreen extends StatelessWidget {
                       sliver: SliverList.separated(
                         itemCount: liveArtist.allSongs.length,
                         separatorBuilder: (BuildContext context, int index) {
-                          return const SizedBox(
-                            height: MelodicaSpacing.listItemGap,
+                          return Divider(
+                            height: MelodicaSpacing.hairline,
+                            color: colors.borderHairline,
                           );
                         },
                         itemBuilder: (BuildContext context, int index) {
@@ -229,43 +229,37 @@ class _ArtistAlbumCard extends StatelessWidget {
     final String trackWord = album.tracks.length == 1 ? 'track' : 'tracks';
 
     return SizedBox(
-      width: 148,
+      width: 136,
       child: PressableScale(
         semanticLabel: 'Open album ${album.title}',
         onTap: onTap,
-        child: TranslucentSurface(
-          tintColor: palette.primaryAccent,
-          padding: const EdgeInsets.all(MelodicaSpacing.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Center(
-                child: ArtworkFrame(
-                  size: 112,
-                  borderRadius: MelodicaRadii.card,
-                  placeholderTint: palette.primaryAccent,
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            ArtworkFrame(
+              size: 136,
+              borderRadius: MelodicaRadii.card,
+              placeholderTint: palette.primaryAccent,
+            ),
+            const SizedBox(height: MelodicaSpacing.xs),
+            Text(
+              album.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MelodicaTypography.titleMedium.copyWith(
+                color: colors.textPrimary,
               ),
-              const SizedBox(height: MelodicaSpacing.sm),
-              Text(
-                album.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: MelodicaTypography.titleMedium.copyWith(
-                  color: colors.textPrimary,
-                ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${album.tracks.length} $trackWord - ${album.formattedDuration}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MelodicaTypography.bodySmall.copyWith(
+                color: colors.textSecondary,
               ),
-              const SizedBox(height: 2),
-              Text(
-                '${album.tracks.length} $trackWord - ${album.formattedDuration}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: MelodicaTypography.bodySmall.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

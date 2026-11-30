@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/melodica_colors.dart';
 import '../../app/theme/melodica_radii.dart';
-import '../../app/theme/melodica_spacing.dart';
 
-/// Displays album artwork with a crisp hairline frame and a refined
-/// atmospheric placeholder when artwork is missing or unavailable.
+/// Displays borderless flat album artwork with a clean, vibrant color block
+/// placeholder when artwork is missing or unavailable.
 class ArtworkFrame extends StatelessWidget {
   /// Creates an artwork frame.
   const ArtworkFrame({
@@ -26,7 +25,7 @@ class ArtworkFrame extends StatelessWidget {
   /// Corner radius of the frame.
   final BorderRadius borderRadius;
 
-  /// Optional tint color used to subtly colorize the missing-art placeholder.
+  /// Optional tint color used to colorize the missing-art placeholder.
   final Color? placeholderTint;
 
   /// Icon rendered inside the missing-art placeholder.
@@ -34,18 +33,9 @@ class ArtworkFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final MelodicaColors colors = context.melodicaColors;
-
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        border: Border.all(
-          color: colors.borderHairline,
-          width: MelodicaSpacing.hairline,
-        ),
-      ),
       child: ClipRRect(
         borderRadius: borderRadius,
         child: imageProvider != null
@@ -76,7 +66,7 @@ class ArtworkFrame extends StatelessWidget {
   }
 }
 
-/// Refined gradient and geometric icon placeholder for tracks without artwork.
+/// Clean flat placeholder for tracks and albums without embedded artwork.
 class _MissingArtworkPlaceholder extends StatelessWidget {
   /// Creates a missing-artwork placeholder sized to [size].
   const _MissingArtworkPlaceholder({
@@ -92,44 +82,23 @@ class _MissingArtworkPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
-    final Color effectiveTint = tint ?? colors.accent;
-    final double iconSize = (size * 0.38).clamp(16, 56);
+    final bool hasTint = tint != null;
+    final Color background = hasTint
+        ? tint!.withValues(alpha: 0.88)
+        : colors.surfaceElevated;
+    final Color foreground = hasTint
+        ? Colors.white.withValues(alpha: 0.9)
+        : colors.textMuted;
+    final double iconSize = (size * 0.38).clamp(16, 52);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            Color.alphaBlend(
-              effectiveTint.withValues(alpha: 0.22),
-              colors.surfaceElevated,
-            ),
-            colors.surface,
-          ],
+    return ColoredBox(
+      color: background,
+      child: Center(
+        child: Icon(
+          icon,
+          size: iconSize,
+          color: foreground,
         ),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          if (size >= 72)
-            Container(
-              width: size * 0.62,
-              height: size * 0.62,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colors.borderHairline,
-                  width: MelodicaSpacing.hairline,
-                ),
-              ),
-            ),
-          Icon(
-            icon,
-            size: iconSize,
-            color: colors.textSecondary.withValues(alpha: 0.8),
-          ),
-        ],
       ),
     );
   }

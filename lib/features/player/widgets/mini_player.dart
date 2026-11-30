@@ -86,111 +86,107 @@ class _MiniPlayerState extends State<MiniPlayer> {
             onVerticalDragUpdate: _handleVerticalDragUpdate,
             onVerticalDragEnd: _handleVerticalDragEnd,
             child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: palette.primaryAccent),
-            duration: MelodicaMotion.slow,
-            curve: MelodicaMotion.standard,
-            builder: (BuildContext context, Color? animatedTint, Widget? body) {
-              return TranslucentSurface(
-                enableBlur: true,
-                borderRadius: MelodicaRadii.card,
-                tintColor: animatedTint ?? palette.primaryAccent,
-                borderColor: Color.alphaBlend(
-                  (animatedTint ?? palette.primaryAccent)
-                      .withValues(alpha: 0.28),
-                  colors.borderHairline,
-                ),
-                child: body!,
-              );
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    MelodicaSpacing.sm,
-                    MelodicaSpacing.xs + 2,
-                    MelodicaSpacing.xs,
-                    MelodicaSpacing.xs + 2,
+              tween: ColorTween(end: palette.primaryAccent),
+              duration: MelodicaMotion.slow,
+              curve: MelodicaMotion.standard,
+              builder:
+                  (BuildContext context, Color? animatedTint, Widget? body) {
+                return TranslucentSurface(
+                  borderRadius: BorderRadius.zero,
+                  tintColor: animatedTint ?? palette.primaryAccent,
+                  child: body!,
+                );
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox(
+                    height: 2,
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      backgroundColor: colors.borderHairline,
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                    ),
                   ),
-                  child: Row(
-                    children: <Widget>[
-                      ArtworkFrame(
-                        size: 44,
-                        borderRadius: MelodicaRadii.artwork,
-                        placeholderTint: palette.primaryAccent,
-                      ),
-                      const SizedBox(width: MelodicaSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              track?.title ?? 'Nothing Playing',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: MelodicaTypography.titleMedium.copyWith(
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              track?.artist ?? 'Tap a track to start listening',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: MelodicaTypography.bodySmall.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      MelodicaSpacing.screenHorizontal,
+                      MelodicaSpacing.xs + 2,
+                      MelodicaSpacing.sm,
+                      MelodicaSpacing.xs + 2,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        ArtworkFrame(
+                          size: 42,
+                          borderRadius: MelodicaRadii.artwork,
+                          placeholderTint: palette.primaryAccent,
                         ),
-                      ),
-                      const SizedBox(width: MelodicaSpacing.xs),
-                      PressableScale(
-                        semanticLabel: isPlaying ? 'Pause' : 'Play',
-                        onTap: widget.controller.togglePlayPause,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          child: Icon(
-                            isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            size: 26,
-                            color: colors.textPrimary,
+                        const SizedBox(width: MelodicaSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                track?.title ?? 'Nothing Playing',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MelodicaTypography.titleMedium.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                track?.artist ??
+                                    'Tap a track to start listening',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MelodicaTypography.bodySmall.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      PressableScale(
-                        semanticLabel: 'Next track',
-                        onTap: widget.controller.nextTrack,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.skip_next_rounded,
-                            size: 26,
-                            color: colors.textPrimary,
+                        const SizedBox(width: MelodicaSpacing.xs),
+                        PressableScale(
+                          semanticLabel: isPlaying ? 'Pause' : 'Play',
+                          onTap: widget.controller.togglePlayPause,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 26,
+                              color: colors.textPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        PressableScale(
+                          semanticLabel: 'Next track',
+                          onTap: widget.controller.nextTrack,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.skip_next_rounded,
+                              size: 26,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                SizedBox(
-                  height: 2.5,
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    backgroundColor: colors.borderHairline,
-                    valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
         );
       },
     );

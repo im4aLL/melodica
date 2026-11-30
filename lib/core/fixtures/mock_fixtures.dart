@@ -8,47 +8,47 @@ import '../models/track.dart';
 
 /// Realistic Phase 1 mock fixtures for Melodica's UI and design system.
 abstract final class MockFixtures {
-  /// Mock album-art accent palettes for dynamic tinting previews.
+  /// Mock album-art accent palettes for artwork tiles and player accents.
   static const List<AlbumPalette> palettes = <AlbumPalette>[
     AlbumPalette(
       id: 'indigo_nocturne',
-      label: 'Midnight Indigo',
-      primaryAccent: Color(0xFF7C9CFF),
-      secondaryTint: Color(0xFF4C63B6),
-      backdropStart: Color(0xFF141B33),
-      backdropEnd: Color(0xFF0D0E12),
+      label: 'Electric Violet',
+      primaryAccent: Color(0xFF9353F5),
+      secondaryTint: Color(0xFF6B2FD9),
+      backdropStart: Color(0xFF1F1630),
+      backdropEnd: Color(0xFF0E0E0E),
     ),
     AlbumPalette(
       id: 'amber_dusk',
       label: 'Amber Dusk',
-      primaryAccent: Color(0xFFF0B45A),
-      secondaryTint: Color(0xFFB36A2E),
-      backdropStart: Color(0xFF2B1C10),
-      backdropEnd: Color(0xFF0D0E12),
+      primaryAccent: Color(0xFFE86A33),
+      secondaryTint: Color(0xFFC44D1E),
+      backdropStart: Color(0xFF2B1810),
+      backdropEnd: Color(0xFF0E0E0E),
     ),
     AlbumPalette(
       id: 'emerald_mist',
       label: 'Emerald Mist',
-      primaryAccent: Color(0xFF57D196),
-      secondaryTint: Color(0xFF2B7A5B),
-      backdropStart: Color(0xFF10251D),
-      backdropEnd: Color(0xFF0D0E12),
+      primaryAccent: Color(0xFF34C77B),
+      secondaryTint: Color(0xFF1F8F54),
+      backdropStart: Color(0xFF11241B),
+      backdropEnd: Color(0xFF0E0E0E),
     ),
     AlbumPalette(
       id: 'crimson_velvet',
-      label: 'Crimson Velvet',
-      primaryAccent: Color(0xFFF06A72),
-      secondaryTint: Color(0xFF9C3542),
-      backdropStart: Color(0xFF2A1217),
-      backdropEnd: Color(0xFF0D0E12),
+      label: 'Vivid Rose',
+      primaryAccent: Color(0xFFE84384),
+      secondaryTint: Color(0xFFB52B62),
+      backdropStart: Color(0xFF29121C),
+      backdropEnd: Color(0xFF0E0E0E),
     ),
     AlbumPalette(
       id: 'slate_silver',
-      label: 'Slate Silver',
-      primaryAccent: Color(0xFFA5B4C8),
-      secondaryTint: Color(0xFF5A6678),
-      backdropStart: Color(0xFF1A1F27),
-      backdropEnd: Color(0xFF0D0E12),
+      label: 'Neutral Slate',
+      primaryAccent: Color(0xFF8C8C8C),
+      secondaryTint: Color(0xFF5A5A5A),
+      backdropStart: Color(0xFF1C1C1C),
+      backdropEnd: Color(0xFF0E0E0E),
     ),
   ];
 

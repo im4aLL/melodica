@@ -85,10 +85,6 @@ class LibraryEmptyFolderView extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: colors.surfaceElevated,
                         borderRadius: MelodicaRadii.pillRadius,
-                        border: Border.all(
-                          color: colors.borderHairline,
-                          width: MelodicaSpacing.hairline,
-                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

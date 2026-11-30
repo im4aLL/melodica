@@ -74,10 +74,6 @@ class MelodicaBottomSheet extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceElevated,
           borderRadius: MelodicaRadii.sheet,
-          border: Border.all(
-            color: colors.borderHairline,
-            width: MelodicaSpacing.hairline,
-          ),
         ),
         child: SafeArea(
           top: false,

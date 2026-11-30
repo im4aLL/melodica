@@ -149,13 +149,21 @@ class _MelodicaShellState extends State<MelodicaShell> {
               ),
             ),
             Positioned(
-              left: MelodicaSpacing.md,
-              right: MelodicaSpacing.md,
+              left: 0,
+              right: 0,
               bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: MelodicaSpacing.sm),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceTranslucent,
+                  border: Border(
+                    top: BorderSide(
+                      color: colors.borderHairline,
+                      width: MelodicaSpacing.hairline,
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -166,7 +174,10 @@ class _MelodicaShellState extends State<MelodicaShell> {
                           controller: widget.controller,
                         ),
                       ),
-                      const SizedBox(height: MelodicaSpacing.xs),
+                      Divider(
+                        height: MelodicaSpacing.hairline,
+                        color: colors.borderHairline,
+                      ),
                       MelodicaBottomNavBar(
                         activeTab: _activeTab,
                         onSelectTab: _handleSelectTab,

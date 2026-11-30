@@ -4,20 +4,18 @@ import 'melodica_colors.dart';
 
 /// Centralized typography tokens for Melodica.
 ///
-/// Pairs a geometric display family for editorial screen titles and track
-/// headers with a clean sans-serif body family and tabular numerals for
-/// timestamps and counters.
+/// Uses Inter across display headers, lists, metadata, and controls,
+/// with tabular numerals for timestamps and counters.
 abstract final class MelodicaTypography {
-  /// Geometric display font stack for screen headers and featured titles.
-  static const String displayFontFamily = 'Outfit';
+  /// Primary display font family for screen headers and featured titles.
+  static const String displayFontFamily = 'Inter';
 
-  /// Clean readable body font stack for lists, metadata, and controls.
+  /// Primary body font family for lists, metadata, and controls.
   static const String bodyFontFamily = 'Inter';
 
   /// Fallback font families when custom font assets are not bundled.
   static const List<String> displayFallback = <String>[
-    'Plus Jakarta Sans',
-    'Space Grotesk',
+    'Roboto',
     'sans-serif',
   ];
 

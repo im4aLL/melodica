@@ -11,7 +11,6 @@ import '../../core/widgets/artwork_frame.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/empty_error_state.dart';
 import '../../core/widgets/pressable_scale.dart';
-import '../../core/widgets/translucent_surface.dart';
 import '../player/mock_playback_controller.dart';
 
 /// Phase 1 Search tab screen with instant local filtering over mock tracks.
@@ -114,7 +113,10 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
                   ),
                   itemCount: results.length,
                   separatorBuilder: (BuildContext context, int index) {
-                    return const SizedBox(height: MelodicaSpacing.listItemGap);
+                    return Divider(
+                      height: MelodicaSpacing.hairline,
+                      color: colors.borderHairline,
+                    );
                   },
                   itemBuilder: (BuildContext context, int index) {
                     final Track track = results[index];
@@ -126,8 +128,10 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
                         track,
                         queue: results,
                       ),
-                      child: TranslucentSurface(
-                        padding: const EdgeInsets.all(MelodicaSpacing.sm),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: MelodicaSpacing.sm,
+                        ),
                         child: Row(
                           children: <Widget>[
                             ArtworkFrame(

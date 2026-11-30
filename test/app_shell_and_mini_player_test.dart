@@ -350,7 +350,7 @@ void main() {
             .element(miniPlayerFinder)
             .melodicaColors
             .accent,
-        MelodicaColors.dark.withAccent(expectedAmber).accent,
+        MelodicaColors.dark.accent,
       );
 
       await tester.tap(

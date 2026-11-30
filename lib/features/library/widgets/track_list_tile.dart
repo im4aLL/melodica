@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/melodica_colors.dart';
+import '../../../app/theme/melodica_radii.dart';
 import '../../../app/theme/melodica_spacing.dart';
 import '../../../app/theme/melodica_typography.dart';
 import '../../../core/fixtures/mock_fixtures.dart';
@@ -8,9 +9,8 @@ import '../../../core/models/album_palette.dart';
 import '../../../core/models/track.dart';
 import '../../../core/widgets/artwork_frame.dart';
 import '../../../core/widgets/pressable_scale.dart';
-import '../../../core/widgets/translucent_surface.dart';
 
-/// Reusable track list row for Library, Artist Detail, and Album Detail.
+/// Flat track list row for Library, Artist Detail, and Album Detail.
 class TrackListTile extends StatelessWidget {
   /// Creates a [TrackListTile].
   const TrackListTile({
@@ -50,87 +50,95 @@ class TrackListTile extends StatelessWidget {
     return PressableScale(
       semanticLabel: 'Play ${track.title} by ${track.artist}',
       onTap: onTap,
-      child: TranslucentSurface(
-        tintColor: isCurrent ? palette.primaryAccent : null,
-        borderColor: isCurrent ? colors.accent : colors.borderHairline,
-        padding: const EdgeInsets.fromLTRB(
-          MelodicaSpacing.sm,
-          MelodicaSpacing.sm,
-          MelodicaSpacing.xs,
-          MelodicaSpacing.sm,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: isCurrent ? colors.surface : Colors.transparent,
+          borderRadius: MelodicaRadii.artwork,
         ),
-        child: Row(
-          children: <Widget>[
-            if (trackIndexLabel != null)
-              SizedBox(
-                width: 34,
-                child: Text(
-                  trackIndexLabel!,
-                  textAlign: TextAlign.center,
-                  style: MelodicaTypography.timestamp.copyWith(
-                    color: isCurrent ? colors.accent : colors.textMuted,
-                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            isCurrent ? MelodicaSpacing.xs : 0,
+            MelodicaSpacing.sm,
+            0,
+            MelodicaSpacing.sm,
+          ),
+          child: Row(
+            children: <Widget>[
+              if (trackIndexLabel != null)
+                SizedBox(
+                  width: 32,
+                  child: Text(
+                    trackIndexLabel!,
+                    textAlign: TextAlign.center,
+                    style: MelodicaTypography.timestamp.copyWith(
+                      color:
+                          isCurrent ? colors.textPrimary : colors.textMuted,
+                      fontWeight:
+                          isCurrent ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                )
+              else
+                ArtworkFrame(
+                  size: 46,
+                  placeholderTint: palette.primaryAccent,
+                ),
+              const SizedBox(width: MelodicaSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MelodicaTypography.titleMedium.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight:
+                            isCurrent ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      resolvedSubtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MelodicaTypography.bodySmall.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (track.isFavorite) ...<Widget>[
+                const SizedBox(width: MelodicaSpacing.xs),
+                Icon(
+                  Icons.favorite_rounded,
+                  size: 14,
+                  color: colors.textPrimary,
+                ),
+              ],
+              const SizedBox(width: MelodicaSpacing.xs),
+              Text(
+                track.formattedDuration,
+                style: MelodicaTypography.timestamp.copyWith(
+                  color: colors.textMuted,
+                ),
+              ),
+              PressableScale(
+                semanticLabel: 'More options for ${track.title}',
+                onTap: onMorePressed,
+                child: Padding(
+                  padding: const EdgeInsets.all(MelodicaSpacing.xs),
+                  child: Icon(
+                    Icons.more_vert_rounded,
+                    size: 18,
+                    color: colors.textSecondary,
                   ),
                 ),
-              )
-            else
-              ArtworkFrame(
-                size: 46,
-                placeholderTint: palette.primaryAccent,
-              ),
-            const SizedBox(width: MelodicaSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MelodicaTypography.titleMedium.copyWith(
-                      color: isCurrent ? colors.accent : colors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    resolvedSubtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MelodicaTypography.bodySmall.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (track.isFavorite) ...<Widget>[
-              const SizedBox(width: MelodicaSpacing.xs),
-              Icon(
-                Icons.favorite_rounded,
-                size: 14,
-                color: colors.accent,
               ),
             ],
-            const SizedBox(width: MelodicaSpacing.xs),
-            Text(
-              track.formattedDuration,
-              style: MelodicaTypography.timestamp.copyWith(
-                color: colors.textMuted,
-              ),
-            ),
-            PressableScale(
-              semanticLabel: 'More options for ${track.title}',
-              onTap: onMorePressed,
-              child: Padding(
-                padding: const EdgeInsets.all(MelodicaSpacing.xs),
-                child: Icon(
-                  Icons.more_vert_rounded,
-                  size: 18,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

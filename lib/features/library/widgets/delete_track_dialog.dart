@@ -20,12 +20,9 @@ Future<void> showDeleteTrackDialog({
 
       return Dialog(
         backgroundColor: colors.surfaceElevated,
-        shape: RoundedRectangleBorder(
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
           borderRadius: MelodicaRadii.artworkLarge,
-          side: BorderSide(
-            color: colors.borderHairline,
-            width: MelodicaSpacing.hairline,
-          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(MelodicaSpacing.lg),
@@ -39,10 +36,6 @@ Future<void> showDeleteTrackDialog({
                 decoration: BoxDecoration(
                   color: colors.error.withValues(alpha: 0.14),
                   borderRadius: MelodicaRadii.card,
-                  border: Border.all(
-                    color: colors.error.withValues(alpha: 0.35),
-                    width: MelodicaSpacing.hairline,
-                  ),
                 ),
                 child: Icon(
                   Icons.delete_outline_rounded,
@@ -77,10 +70,6 @@ Future<void> showDeleteTrackDialog({
                         decoration: BoxDecoration(
                           color: colors.surface,
                           borderRadius: MelodicaRadii.pillRadius,
-                          border: Border.all(
-                            color: colors.borderHairline,
-                            width: MelodicaSpacing.hairline,
-                          ),
                         ),
                         alignment: Alignment.center,
                         child: Text(

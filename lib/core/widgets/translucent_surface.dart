@@ -1,17 +1,15 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../app/theme/melodica_colors.dart';
 import '../../app/theme/melodica_radii.dart';
 import '../../app/theme/melodica_spacing.dart';
 
-/// Flat, softly translucent surface with a crisp 1px hairline border.
+/// Flat tonal surface container for Melodica's minimalist UI.
 ///
-/// Replaces elevated Material cards with atmospheric depth, optional backdrop
-/// blur, and optional subtle album-art accent tinting.
+/// Renders a solid, borderless tonal fill by default. Optional [borderColor]
+/// or [showBorder] can add a crisp 1px hairline border when explicitly needed.
 class TranslucentSurface extends StatelessWidget {
-  /// Creates a flat translucent container with a hairline border.
+  /// Creates a flat tonal container.
   const TranslucentSurface({
     required this.child,
     super.key,
@@ -19,6 +17,7 @@ class TranslucentSurface extends StatelessWidget {
     this.borderRadius = MelodicaRadii.card,
     this.tintColor,
     this.borderColor,
+    this.showBorder = false,
     this.enableBlur = false,
     this.blurSigma = 16,
   });
@@ -29,7 +28,7 @@ class TranslucentSurface extends StatelessWidget {
   /// Optional inner padding.
   final EdgeInsetsGeometry? padding;
 
-  /// Corner radius for the container and backdrop clip.
+  /// Corner radius for the container and clip.
   final BorderRadius borderRadius;
 
   /// Optional accent color blended subtly into the surface background.
@@ -38,29 +37,34 @@ class TranslucentSurface extends StatelessWidget {
   /// Optional override for the 1px hairline border color.
   final Color? borderColor;
 
-  /// Whether to apply a frosted [BackdropFilter] blur behind the surface.
+  /// Whether to render a 1px hairline border around the surface.
+  final bool showBorder;
+
+  /// Retained for API compatibility; flat surfaces omit backdrop blur.
   final bool enableBlur;
 
-  /// Gaussian blur sigma used when [enableBlur] is true.
+  /// Retained for API compatibility.
   final double blurSigma;
 
   @override
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
     final Color baseColor = tintColor == null
-        ? colors.surfaceTranslucent
+        ? colors.surface
         : Color.alphaBlend(
-            tintColor!.withValues(alpha: 0.14),
-            colors.surfaceTranslucent,
+            tintColor!.withValues(alpha: 0.08),
+            colors.surface,
           );
 
     final BoxDecoration decoration = BoxDecoration(
       color: baseColor,
       borderRadius: borderRadius,
-      border: Border.all(
-        color: borderColor ?? colors.borderHairline,
-        width: MelodicaSpacing.hairline,
-      ),
+      border: (showBorder || borderColor != null)
+          ? Border.all(
+              color: borderColor ?? colors.borderHairline,
+              width: MelodicaSpacing.hairline,
+            )
+          : null,
     );
 
     final Widget inner = padding == null
@@ -70,24 +74,11 @@ class TranslucentSurface extends StatelessWidget {
             child: child,
           );
 
-    if (!enableBlur) {
-      return DecoratedBox(
-        decoration: decoration,
-        child: ClipRRect(
-          borderRadius: borderRadius,
-          child: inner,
-        ),
-      );
-    }
-
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: DecoratedBox(
-          decoration: decoration,
-          child: inner,
-        ),
+    return DecoratedBox(
+      decoration: decoration,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: inner,
       ),
     );
   }

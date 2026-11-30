@@ -61,17 +61,13 @@ class NowPlayingPlaceholderSheet extends StatelessWidget {
                     vertical: MelodicaSpacing.xxs,
                   ),
                   decoration: BoxDecoration(
-                    color: colors.accentSoft,
+                    color: colors.surface,
                     borderRadius: MelodicaRadii.pillRadius,
-                    border: Border.all(
-                      color: colors.borderHairline,
-                      width: MelodicaSpacing.hairline,
-                    ),
                   ),
                   child: Text(
                     'NOW PLAYING',
                     style: MelodicaTypography.labelSmall.copyWith(
-                      color: colors.accent,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ),

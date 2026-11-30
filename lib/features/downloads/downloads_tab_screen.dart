@@ -8,7 +8,6 @@ import '../../app/theme/melodica_typography.dart';
 import '../../core/fixtures/mock_fixtures.dart';
 import '../../core/models/download_item.dart';
 import '../../core/widgets/editorial_header.dart';
-import '../../core/widgets/translucent_surface.dart';
 
 /// Phase 1 Downloads tab screen previewing mock direct-URL download items.
 class DownloadsTabScreen extends StatelessWidget {
@@ -55,15 +54,20 @@ class DownloadsTabScreen extends StatelessWidget {
             ),
             itemCount: items.length,
             separatorBuilder: (BuildContext context, int index) {
-              return const SizedBox(height: MelodicaSpacing.listItemGap);
+              return Divider(
+                height: MelodicaSpacing.hairline,
+                color: colors.borderHairline,
+              );
             },
             itemBuilder: (BuildContext context, int index) {
               final DownloadItem item = items[index];
               final ({String label, Color color}) badge =
                   _statusPresentation(item.status, colors);
 
-              return TranslucentSurface(
-                padding: const EdgeInsets.all(MelodicaSpacing.md),
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: MelodicaSpacing.sm + 2,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[

@@ -53,19 +53,17 @@ class EmptyErrorState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Container(
-              width: 64,
-              height: 64,
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.12),
+                color: isError
+                    ? colors.error.withValues(alpha: 0.14)
+                    : colors.surface,
                 borderRadius: MelodicaRadii.artworkLarge,
-                border: Border.all(
-                  color: badgeColor.withValues(alpha: 0.35),
-                  width: MelodicaSpacing.hairline,
-                ),
               ),
               child: Icon(
                 icon,
-                size: 28,
+                size: 26,
                 color: badgeColor,
               ),
             ),
@@ -96,17 +94,13 @@ class EmptyErrorState extends StatelessWidget {
                     vertical: MelodicaSpacing.sm,
                   ),
                   decoration: BoxDecoration(
-                    color: colors.accentSoft,
+                    color: colors.accent,
                     borderRadius: MelodicaRadii.pillRadius,
-                    border: Border.all(
-                      color: colors.accent.withValues(alpha: 0.45),
-                      width: MelodicaSpacing.hairline,
-                    ),
                   ),
                   child: Text(
                     actionLabel!,
                     style: MelodicaTypography.labelMedium.copyWith(
-                      color: colors.accent,
+                      color: colors.onAccent,
                     ),
                   ),
                 ),

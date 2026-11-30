@@ -38,6 +38,7 @@ abstract final class MelodicaTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: colors.brightness,
+      fontFamily: MelodicaTypography.bodyFontFamily,
       scaffoldBackgroundColor: colors.background,
       canvasColor: colors.background,
       cardColor: colors.surface,
@@ -84,12 +85,8 @@ abstract final class MelodicaTheme {
         surfaceTintColor: Colors.transparent,
         color: colors.surface,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: MelodicaRadii.card,
-          side: BorderSide(
-            color: colors.borderHairline,
-            width: MelodicaSpacing.hairline,
-          ),
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -121,28 +118,24 @@ abstract final class MelodicaTheme {
         hintStyle: MelodicaTypography.bodyLarge.copyWith(
           color: colors.textMuted,
         ),
+        prefixIconColor: colors.textMuted,
+        suffixIconColor: colors.textMuted,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: MelodicaSpacing.md,
           vertical: MelodicaSpacing.sm,
         ),
-        border: OutlineInputBorder(
+        border: const OutlineInputBorder(
           borderRadius: MelodicaRadii.card,
-          borderSide: BorderSide(
-            color: colors.borderHairline,
-            width: MelodicaSpacing.hairline,
-          ),
+          borderSide: BorderSide.none,
         ),
-        enabledBorder: OutlineInputBorder(
+        enabledBorder: const OutlineInputBorder(
           borderRadius: MelodicaRadii.card,
-          borderSide: BorderSide(
-            color: colors.borderHairline,
-            width: MelodicaSpacing.hairline,
-          ),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: MelodicaRadii.card,
           borderSide: BorderSide(
-            color: colors.accent,
+            color: colors.borderStrong,
             width: MelodicaSpacing.hairline,
           ),
         ),

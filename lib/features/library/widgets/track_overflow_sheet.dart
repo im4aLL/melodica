@@ -102,17 +102,13 @@ Future<void> showPlaylistPickerSheet({
                 decoration: BoxDecoration(
                   color: colors.surface,
                   borderRadius: MelodicaRadii.card,
-                  border: Border.all(
-                    color: colors.borderHairline,
-                    width: MelodicaSpacing.hairline,
-                  ),
                 ),
                 child: Row(
                   children: <Widget>[
                     Icon(
                       Icons.queue_music_rounded,
                       size: 20,
-                      color: colors.accent,
+                      color: colors.textPrimary,
                     ),
                     const SizedBox(width: MelodicaSpacing.sm),
                     Expanded(

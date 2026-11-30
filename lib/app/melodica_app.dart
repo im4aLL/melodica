@@ -22,20 +22,17 @@ class MelodicaApp extends StatefulWidget {
   State<MelodicaApp> createState() => _MelodicaAppState();
 }
 
-/// Manages active theme mode and dynamic album-art accent synchronization.
+/// Manages active theme mode and playback controller lifecycle.
 class _MelodicaAppState extends State<MelodicaApp> {
   ThemeMode _themeMode = ThemeMode.dark;
   late MockPlaybackController _controller;
   late bool _ownsController;
-  late Color _currentAccent;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.playbackController == null;
     _controller = widget.playbackController ?? MockPlaybackController();
-    _currentAccent = _controller.currentPalette.primaryAccent;
-    _controller.addListener(_handleControllerChanged);
   }
 
   @override
@@ -46,38 +43,21 @@ class _MelodicaAppState extends State<MelodicaApp> {
       return;
     }
 
-    _controller.removeListener(_handleControllerChanged);
-
     if (_ownsController) {
       _controller.dispose();
     }
 
     _ownsController = widget.playbackController == null;
     _controller = widget.playbackController ?? MockPlaybackController();
-    _currentAccent = _controller.currentPalette.primaryAccent;
-    _controller.addListener(_handleControllerChanged);
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_handleControllerChanged);
-
     if (_ownsController) {
       _controller.dispose();
     }
 
     super.dispose();
-  }
-
-  /// Rebuilds [MaterialApp] only when the active track's accent color changes.
-  void _handleControllerChanged() {
-    final Color nextAccent = _controller.currentPalette.primaryAccent;
-
-    if (nextAccent != _currentAccent) {
-      setState(() {
-        _currentAccent = nextAccent;
-      });
-    }
   }
 
   /// Toggles between dark and light theme modes.
@@ -94,8 +74,8 @@ class _MelodicaAppState extends State<MelodicaApp> {
       title: 'Melodica',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
-      theme: MelodicaTheme.light(accentOverride: _currentAccent),
-      darkTheme: MelodicaTheme.dark(accentOverride: _currentAccent),
+      theme: MelodicaTheme.light(),
+      darkTheme: MelodicaTheme.dark(),
       home: MelodicaShell(
         controller: _controller,
         onToggleTheme: _toggleTheme,
