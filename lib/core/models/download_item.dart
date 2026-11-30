@@ -72,4 +72,38 @@ class DownloadItem {
 
   /// Creation timestamp for ordering the download list.
   final DateTime createdAt;
+
+  /// Returns a copy of this [DownloadItem] with the provided fields updated.
+  DownloadItem copyWith({
+    String? id,
+    String? url,
+    DownloadStatus? status,
+    String? suggestedFileName,
+    String? title,
+    String? artist,
+    String? album,
+    double? progress,
+    int? bytesReceived,
+    int? totalBytes,
+    bool clearTotalBytes = false,
+    String? errorMessage,
+    bool clearErrorMessage = false,
+    DateTime? createdAt,
+  }) {
+    return DownloadItem(
+      id: id ?? this.id,
+      url: url ?? this.url,
+      status: status ?? this.status,
+      suggestedFileName: suggestedFileName ?? this.suggestedFileName,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      progress: progress ?? this.progress,
+      bytesReceived: bytesReceived ?? this.bytesReceived,
+      totalBytes: clearTotalBytes ? null : (totalBytes ?? this.totalBytes),
+      errorMessage:
+          clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 }

@@ -114,7 +114,7 @@ class MelodicaBottomSheet extends StatelessWidget {
                   const SizedBox(height: MelodicaSpacing.md),
                 ] else
                   const SizedBox(height: MelodicaSpacing.md),
-                child,
+                Flexible(child: child),
               ],
             ),
           ),
