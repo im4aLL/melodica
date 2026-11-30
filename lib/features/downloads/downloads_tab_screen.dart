@@ -240,6 +240,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
   ) {
     if (items.isEmpty) {
       return SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(
           MelodicaSpacing.screenHorizontal,
           MelodicaSpacing.lg,
@@ -257,6 +258,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
 
     return ListView.separated(
       key: const PageStorageKey<String>('downloads_tab_scroll'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
         MelodicaSpacing.screenHorizontal,
         MelodicaSpacing.xs,

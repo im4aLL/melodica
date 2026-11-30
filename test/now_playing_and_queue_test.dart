@@ -228,8 +228,12 @@ void main() {
         expect(find.byType(NowPlayingSheet), findsNothing);
         expect(find.byType(MiniPlayer), findsOneWidget);
 
-        // Toggle Light mode and reopen Now Playing to verify Light atmospheric tinting.
-        await tester.tap(find.byIcon(Ionicons.sunny));
+        // Switch to Light mode via Settings and reopen Now Playing to verify Light atmospheric tinting.
+        await tester.tap(find.byIcon(Ionicons.settingsOutline));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey<String>('theme_mode_light')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Ionicons.arrowBack));
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(

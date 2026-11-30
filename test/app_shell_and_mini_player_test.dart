@@ -128,20 +128,21 @@ void main() {
       expect(find.text('Downloads'), findsOneWidget);
     });
 
-    testWidgets('toggles theme mode from Library header and updates brightness',
+    testWidgets('switches theme mode via Settings screen and updates brightness',
         (WidgetTester tester) async {
       await tester.pumpWidget(const MelodicaApp());
 
-      expect(find.byIcon(Ionicons.sunny), findsOneWidget);
       expect(
         Theme.of(tester.element(find.byType(MelodicaBottomNavBar))).brightness,
         Brightness.dark,
       );
 
-      await tester.tap(find.byIcon(Ionicons.sunny));
+      await tester.tap(find.byIcon(Ionicons.settingsOutline));
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Ionicons.moon), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('theme_mode_light')));
+      await tester.pumpAndSettle();
+
       expect(
         Theme.of(tester.element(find.byType(MelodicaBottomNavBar))).brightness,
         Brightness.light,

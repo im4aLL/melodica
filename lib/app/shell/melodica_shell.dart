@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../features/downloads/downloads_tab_screen.dart';
 import '../../features/library/library_tab_screen.dart';
@@ -9,6 +10,7 @@ import '../../features/playlists/playlists_tab_screen.dart';
 import '../../features/search/search_tab_screen.dart';
 import '../theme/melodica_colors.dart';
 import '../theme/melodica_spacing.dart';
+import '../theme/melodica_theme.dart';
 import 'melodica_bottom_nav_bar.dart';
 import 'melodica_shell_scope.dart';
 import 'melodica_tab.dart';
@@ -19,15 +21,19 @@ class MelodicaShell extends StatefulWidget {
   /// Creates a [MelodicaShell].
   const MelodicaShell({
     required this.controller,
-    required this.onToggleTheme,
+    required this.themeMode,
+    required this.onThemeModeChanged,
     super.key,
   });
 
   /// Shared playback controller driving the mini-player and tab interactions.
   final MockPlaybackController controller;
 
-  /// Callback to toggle between dark and light theme modes.
-  final VoidCallback onToggleTheme;
+  /// Active app-wide [ThemeMode] (`dark`, `light`, or `system`).
+  final ThemeMode themeMode;
+
+  /// Callback to update the active app-wide [ThemeMode].
+  final ValueChanged<ThemeMode> onThemeModeChanged;
 
   @override
   State<MelodicaShell> createState() => _MelodicaShellState();
@@ -99,7 +105,6 @@ class _MelodicaShellState extends State<MelodicaShell> {
     return switch (tab) {
       MelodicaTab.library => LibraryTabScreen(
           controller: widget.controller,
-          onToggleTheme: widget.onToggleTheme,
           onNavigateToDownloads: () => _handleSelectTab(MelodicaTab.downloads),
         ),
       MelodicaTab.playlists => PlaylistsTabScreen(
@@ -117,26 +122,33 @@ class _MelodicaShellState extends State<MelodicaShell> {
     final MelodicaColors colors = context.melodicaColors;
     final double bottomClearance =
         MelodicaShellScope.computeBottomInset(context);
+    final SystemUiOverlayStyle overlayStyle =
+        MelodicaTheme.systemOverlayStyleFor(colors.brightness);
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: _activeTabCanPop,
-      builder: (BuildContext context, bool nestedCanPop, Widget? child) {
-        return PopScope(
-          canPop: !nestedCanPop,
-          onPopInvokedWithResult: (bool didPop, Object? result) {
-            if (!didPop) {
-              _handleBackNavigation();
-            }
-          },
-          child: child!,
-        );
-      },
-      child: Scaffold(
-        backgroundColor: colors.background,
-        body: Stack(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _activeTabCanPop,
+        builder: (BuildContext context, bool nestedCanPop, Widget? child) {
+          return PopScope(
+            canPop: !nestedCanPop,
+            onPopInvokedWithResult: (bool didPop, Object? result) {
+              if (!didPop) {
+                _handleBackNavigation();
+              }
+            },
+            child: child!,
+          );
+        },
+        child: Scaffold(
+          backgroundColor: colors.background,
+          resizeToAvoidBottomInset: false,
+          body: Stack(
           children: <Widget>[
             MelodicaShellScope(
               bottomInset: bottomClearance,
+              themeMode: widget.themeMode,
+              onThemeModeChanged: widget.onThemeModeChanged,
               child: IndexedStack(
                 index: _activeTab.index,
                 children: MelodicaTab.values.map((MelodicaTab tab) {
@@ -197,6 +209,7 @@ class _MelodicaShellState extends State<MelodicaShell> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

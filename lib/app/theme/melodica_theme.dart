@@ -30,9 +30,26 @@ abstract final class MelodicaTheme {
     return _buildTheme(colors: colors);
   }
 
+  /// Returns the edge-to-edge [SystemUiOverlayStyle] with contrasting status
+  /// and navigation bar icons for [brightness].
+  static SystemUiOverlayStyle systemOverlayStyleFor(Brightness brightness) {
+    final bool isDark = brightness == Brightness.dark;
+    final Brightness iconBrightness =
+        isDark ? Brightness.light : Brightness.dark;
+
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: iconBrightness,
+      statusBarBrightness: brightness,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: iconBrightness,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
+
   /// Constructs a flat, hairline-bordered [ThemeData] from [colors].
   static ThemeData _buildTheme({required MelodicaColors colors}) {
-    final bool isDark = colors.brightness == Brightness.dark;
     final TextTheme textTheme = MelodicaTypography.textTheme(colors);
 
     return ThemeData(
@@ -69,15 +86,7 @@ abstract final class MelodicaTheme {
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
         foregroundColor: colors.textPrimary,
-        systemOverlayStyle: isDark
-            ? SystemUiOverlayStyle.light.copyWith(
-                statusBarColor: Colors.transparent,
-                systemNavigationBarColor: colors.background,
-              )
-            : SystemUiOverlayStyle.dark.copyWith(
-                statusBarColor: Colors.transparent,
-                systemNavigationBarColor: colors.background,
-              ),
+        systemOverlayStyle: systemOverlayStyleFor(colors.brightness),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -143,6 +152,42 @@ abstract final class MelodicaTheme {
       iconTheme: IconThemeData(
         color: colors.textPrimary,
         size: 22,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: colors.accent,
+        selectionColor: colors.accent.withValues(alpha: 0.22),
+        selectionHandleColor: colors.accent,
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        radius: const Radius.circular(MelodicaRadii.pill),
+        thickness: const WidgetStatePropertyAll<double>(3),
+        thumbColor: WidgetStatePropertyAll<Color>(
+          colors.borderStrong.withValues(alpha: 0.8),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: colors.surfaceElevated,
+        shape: const RoundedRectangleBorder(
+          borderRadius: MelodicaRadii.artworkLarge,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: colors.surfaceElevated,
+        contentTextStyle: MelodicaTypography.bodyMedium.copyWith(
+          color: colors.textPrimary,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: MelodicaRadii.card,
+          side: BorderSide(
+            color: colors.borderStrong,
+            width: MelodicaSpacing.hairline,
+          ),
+        ),
       ),
       extensions: <ThemeExtension<dynamic>>[
         colors,

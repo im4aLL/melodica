@@ -459,31 +459,36 @@ void main() {
         (WidgetTester tester) async {
       await tester.pumpWidget(const MelodicaApp());
 
-      // Open Library settings sheet.
-      await tester.tap(find.byIcon(Ionicons.settingsOutline));
-      await tester.pumpAndSettle();
-      expect(find.text('Dev State Preview'), findsOneWidget);
+      Future<void> openPreviewState(String label) async {
+        await tester.tap(find.byIcon(Ionicons.settingsOutline));
+        await tester.pumpAndSettle();
+        final Finder chip = find.text(label);
+        await tester.scrollUntilVisible(
+          chip,
+          240,
+          scrollable: find.descendant(
+            of: find.byKey(const PageStorageKey<String>('settings_screen_scroll')),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
 
       // Preview Empty Folder state.
-      await tester.tap(find.text('Empty Folder'));
-      await tester.pumpAndSettle();
+      await openPreviewState('Empty Folder');
       expect(find.text('No Local Tracks'), findsOneWidget);
       expect(find.text('Download from URL'), findsOneWidget);
       expect(find.text('Internal Storage / Music / Melodica'), findsOneWidget);
 
       // Switch to Permission Needed via settings.
-      await tester.tap(find.byIcon(Ionicons.settingsOutline));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Permission'));
-      await tester.pumpAndSettle();
+      await openPreviewState('Permission');
       expect(find.text('Audio Access Needed'), findsOneWidget);
       expect(find.text('Grant Audio Access'), findsOneWidget);
 
       // Switch to Permanently Denied via settings.
-      await tester.tap(find.byIcon(Ionicons.settingsOutline));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Denied'));
-      await tester.pumpAndSettle();
+      await openPreviewState('Denied');
       expect(find.text('Permission Permanently Denied'), findsOneWidget);
       expect(find.text('Open App Settings'), findsOneWidget);
 
@@ -493,10 +498,7 @@ void main() {
       expect(find.text('10 local tracks'), findsOneWidget);
 
       // Switch back to Empty Folder and tap "Download from URL" -> navigates to Downloads tab.
-      await tester.tap(find.byIcon(Ionicons.settingsOutline));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Empty Folder'));
-      await tester.pumpAndSettle();
+      await openPreviewState('Empty Folder');
       await tester.tap(find.text('Download from URL'));
       await tester.pumpAndSettle();
       expect(find.text('Aurora Station'), findsOneWidget);

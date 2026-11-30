@@ -10,13 +10,18 @@ class MelodicaApp extends StatefulWidget {
   ///
   /// An optional [playbackController] can be injected for testing; otherwise
   /// [MelodicaApp] creates and owns a [MockPlaybackController].
+  /// [initialThemeMode] defaults to [ThemeMode.dark].
   const MelodicaApp({
     this.playbackController,
+    this.initialThemeMode = ThemeMode.dark,
     super.key,
   });
 
   /// Optional external playback controller for testing or state injection.
   final MockPlaybackController? playbackController;
+
+  /// Initial theme mode before the user selects a different appearance.
+  final ThemeMode initialThemeMode;
 
   @override
   State<MelodicaApp> createState() => _MelodicaAppState();
@@ -24,13 +29,14 @@ class MelodicaApp extends StatefulWidget {
 
 /// Manages active theme mode and playback controller lifecycle.
 class _MelodicaAppState extends State<MelodicaApp> {
-  ThemeMode _themeMode = ThemeMode.dark;
+  late ThemeMode _themeMode;
   late MockPlaybackController _controller;
   late bool _ownsController;
 
   @override
   void initState() {
     super.initState();
+    _themeMode = widget.initialThemeMode;
     _ownsController = widget.playbackController == null;
     _controller = widget.playbackController ?? MockPlaybackController();
   }
@@ -60,11 +66,14 @@ class _MelodicaAppState extends State<MelodicaApp> {
     super.dispose();
   }
 
-  /// Toggles between dark and light theme modes.
-  void _toggleTheme() {
+  /// Updates the active [ThemeMode] immediately across the entire app.
+  void _setThemeMode(ThemeMode mode) {
+    if (_themeMode == mode) {
+      return;
+    }
+
     setState(() {
-      _themeMode =
-          _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+      _themeMode = mode;
     });
   }
 
@@ -78,7 +87,8 @@ class _MelodicaAppState extends State<MelodicaApp> {
       darkTheme: MelodicaTheme.dark(),
       home: MelodicaShell(
         controller: _controller,
-        onToggleTheme: _toggleTheme,
+        themeMode: _themeMode,
+        onThemeModeChanged: _setThemeMode,
       ),
     );
   }

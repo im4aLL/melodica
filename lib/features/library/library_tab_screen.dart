@@ -11,13 +11,13 @@ import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/widgets/translucent_surface.dart';
 import '../player/mock_playback_controller.dart';
+import '../settings/settings_screen.dart';
 import 'album_detail_screen.dart';
 import 'artist_detail_screen.dart';
 import 'library_models.dart';
 import 'widgets/library_browse_cards.dart';
 import 'widgets/library_feedback.dart';
 import 'widgets/library_segment_switcher.dart';
-import 'widgets/library_settings_sheet.dart';
 import 'widgets/library_state_views.dart';
 import 'widgets/quick_access_strip.dart';
 import 'widgets/track_list_tile.dart';
@@ -29,16 +29,12 @@ class LibraryTabScreen extends StatefulWidget {
   /// Creates a [LibraryTabScreen].
   const LibraryTabScreen({
     required this.controller,
-    required this.onToggleTheme,
     this.onNavigateToDownloads,
     super.key,
   });
 
   /// Playback controller driving track playback, favorites, and mock library.
   final MockPlaybackController controller;
-
-  /// Callback to toggle between dark and light theme modes.
-  final VoidCallback onToggleTheme;
 
   /// Optional callback to switch to the Downloads tab from empty-state CTA.
   final VoidCallback? onNavigateToDownloads;
@@ -87,23 +83,25 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
     );
   }
 
-  /// Opens the Library Settings & Dev State Preview bottom sheet.
-  void _openSettingsSheet() {
-    showLibrarySettingsSheet(
-      context: context,
-      currentViewState: _viewState,
-      onSelectViewState: (LibraryViewState next) {
-        setState(() {
-          _viewState = next;
-        });
-      },
-      onToggleTheme: widget.onToggleTheme,
+  /// Pushes [SettingsScreen] inside the Library tab's nested navigator.
+  void _openSettingsScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext routeContext) => SettingsScreen(
+          controller: widget.controller,
+          currentLibraryViewState: _viewState,
+          onSelectLibraryViewState: (LibraryViewState next) {
+            setState(() {
+              _viewState = next;
+            });
+          },
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final double bottomInset = MelodicaShellScope.bottomInsetOf(context);
 
     return ListenableBuilder(
@@ -135,19 +133,9 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
                 ),
                 const SizedBox(width: MelodicaSpacing.xs),
                 _HeaderIconPill(
-                  icon: isDarkMode
-                      ? Ionicons.sunny
-                      : Ionicons.moon,
-                  semanticLabel: isDarkMode
-                      ? 'Switch to light mode'
-                      : 'Switch to dark mode',
-                  onTap: widget.onToggleTheme,
-                ),
-                const SizedBox(width: MelodicaSpacing.xs),
-                _HeaderIconPill(
                   icon: Ionicons.settingsOutline,
-                  semanticLabel: 'Open Library settings',
-                  onTap: _openSettingsSheet,
+                  semanticLabel: 'Open Settings',
+                  onTap: _openSettingsScreen,
                 ),
               ],
             ),

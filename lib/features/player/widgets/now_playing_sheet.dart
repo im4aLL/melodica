@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_motion.dart';
 import '../../../app/theme/melodica_radii.dart';
 import '../../../app/theme/melodica_spacing.dart';
+import '../../../app/theme/melodica_theme.dart';
 import '../../../core/models/album_palette.dart';
 import '../../../core/models/playback_state.dart';
 import '../../../core/models/track.dart';
@@ -244,7 +246,11 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                   child: ScaffoldMessenger(
                     child: Builder(
                       builder: (BuildContext scaffoldContext) {
-                        return Scaffold(
+                        return AnnotatedRegion<SystemUiOverlayStyle>(
+                          value: MelodicaTheme.systemOverlayStyleFor(
+                            baseColors.brightness,
+                          ),
+                          child: Scaffold(
                           backgroundColor: Colors.transparent,
                           body: DecoratedBox(
                             key: const ValueKey<String>(
@@ -462,6 +468,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                 },
                               ),
                             ),
+                          ),
                           ),
                         );
                       },
