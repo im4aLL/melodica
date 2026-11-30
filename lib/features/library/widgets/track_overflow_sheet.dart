@@ -2,17 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
-import '../../../app/theme/melodica_radii.dart';
 import '../../../app/theme/melodica_spacing.dart';
 import '../../../app/theme/melodica_typography.dart';
 import '../../../core/fixtures/mock_fixtures.dart';
 import '../../../core/models/album_palette.dart';
-import '../../../core/models/playlist.dart';
 import '../../../core/models/track.dart';
 import '../../../core/widgets/artwork_frame.dart';
 import '../../../core/widgets/melodica_bottom_sheet.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../player/mock_playback_controller.dart';
+import '../../playlists/widgets/add_to_playlist_sheet.dart';
 import 'delete_track_dialog.dart';
 import 'library_feedback.dart';
 
@@ -37,15 +36,11 @@ Future<void> showTrackOverflowSheet({
             showFloatingLibrarySnackBar(messenger, message),
         onOpenPlaylistPicker: () {
           Navigator.of(sheetContext).pop();
-          showPlaylistPickerSheet(
+          showAddToPlaylistSheet(
             context: rootNavigator.context,
             track: track,
-            onSelected: (Playlist playlist) {
-              showFloatingLibrarySnackBar(
-                messenger,
-                'Added "${track.title}" to ${playlist.name}',
-              );
-            },
+            controller: controller,
+            messenger: messenger,
           );
         },
         onRequestDelete: () {
@@ -62,76 +57,6 @@ Future<void> showTrackOverflowSheet({
             },
           );
         },
-      );
-    },
-  );
-}
-
-/// Opens a mock playlist picker bottom sheet for adding [track].
-Future<void> showPlaylistPickerSheet({
-  required BuildContext context,
-  required Track track,
-  required ValueChanged<Playlist> onSelected,
-}) {
-  final List<Playlist> userPlaylists = MockFixtures.playlists
-      .where((Playlist item) => item.kind == PlaylistKind.user)
-      .toList(growable: false);
-
-  return showMelodicaBottomSheet<void>(
-    context: context,
-    title: 'Add to Playlist',
-    subtitle: track.title,
-    builder: (BuildContext sheetContext) {
-      final MelodicaColors colors = sheetContext.melodicaColors;
-
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: userPlaylists.map((Playlist playlist) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: MelodicaSpacing.xs),
-            child: PressableScale(
-              semanticLabel: 'Add to ${playlist.name}',
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                onSelected(playlist);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: MelodicaSpacing.md,
-                  vertical: MelodicaSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: MelodicaRadii.card,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Icon(
-                      Ionicons.listOutline,
-                      size: 20,
-                      color: colors.textPrimary,
-                    ),
-                    const SizedBox(width: MelodicaSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        playlist.name,
-                        style: MelodicaTypography.titleMedium.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${playlist.trackIds.length} tracks',
-                      style: MelodicaTypography.bodySmall.copyWith(
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(growable: false),
       );
     },
   );

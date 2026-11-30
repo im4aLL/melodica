@@ -5,25 +5,41 @@ import 'package:flutter/foundation.dart';
 import '../../core/fixtures/mock_fixtures.dart';
 import '../../core/models/album_palette.dart';
 import '../../core/models/playback_state.dart';
+import '../../core/models/playlist.dart';
 import '../../core/models/track.dart';
+import '../playlists/playlist_store.dart';
 
 /// Lightweight in-memory playback controller for Phase 1 UI interactions.
 ///
 /// Manages mock queue state, active track selection, play/pause toggling, and
 /// next/previous track stepping without real audio output.
 class MockPlaybackController extends ChangeNotifier {
-  /// Creates a [MockPlaybackController] seeded with [tracks] and [initialState].
+  /// Creates a [MockPlaybackController] seeded with [tracks], [playlists], and
+  /// [initialState].
   MockPlaybackController({
     List<Track>? tracks,
+    List<Playlist>? playlists,
     PlaybackQueueState initialState = MockFixtures.initialPlaybackState,
   })  : _tracks = List<Track>.of(tracks ?? MockFixtures.tracks),
+        _playlistStore = PlaylistStore(initialPlaylists: playlists),
         _state = initialState;
 
   final List<Track> _tracks;
+  final PlaylistStore _playlistStore;
   PlaybackQueueState _state;
 
   /// All available mock tracks known to the controller.
   List<Track> get tracks => List<Track>.unmodifiable(_tracks);
+
+  /// Dynamic smart lists derived from [tracks].
+  List<Playlist> get smartLists => _playlistStore.buildSmartLists(_tracks);
+
+  /// User-created playlists in display order.
+  List<Playlist> get userPlaylists => _playlistStore.userPlaylists;
+
+  /// Combined smart lists and user playlists.
+  List<Playlist> get playlists =>
+      List<Playlist>.unmodifiable(<Playlist>[...smartLists, ...userPlaylists]);
 
   /// Current immutable snapshot of the playback queue and transport state.
   PlaybackQueueState get state => _state;
@@ -295,6 +311,8 @@ class MockPlaybackController extends ChangeNotifier {
       return;
     }
 
+    _playlistStore.removeTrackFromAll(trackId);
+
     final int removedQueueIndex = _state.queueTrackIds.indexOf(trackId);
     final List<String> nextQueue = _state.queueTrackIds
         .where((String id) => id != trackId)
@@ -469,6 +487,67 @@ class MockPlaybackController extends ChangeNotifier {
       repeatMode: _state.repeatMode,
     );
     notifyListeners();
+  }
+
+  /// Resolves the live [Playlist] snapshot for [playlistId], or `null` if
+  /// not found.
+  Playlist? findPlaylistById(String playlistId) {
+    return _playlistStore.findById(playlistId, _tracks);
+  }
+
+  /// Resolves the ordered [Track] instances belonging to [playlist].
+  List<Track> tracksForPlaylist(Playlist playlist) {
+    return _playlistStore.tracksForPlaylist(playlist, _tracks);
+  }
+
+  /// Creates a new user playlist named [name] and notifies listeners.
+  Playlist createPlaylist(
+    String name, {
+    List<String> initialTrackIds = const <String>[],
+  }) {
+    final Playlist created = _playlistStore.createPlaylist(
+      name,
+      initialTrackIds: initialTrackIds,
+    );
+    notifyListeners();
+    return created;
+  }
+
+  /// Renames user playlist [playlistId] to [newName] and notifies listeners.
+  void renamePlaylist(String playlistId, String newName) {
+    if (_playlistStore.renamePlaylist(playlistId, newName)) {
+      notifyListeners();
+    }
+  }
+
+  /// Deletes user playlist [playlistId] and notifies listeners.
+  void deletePlaylist(String playlistId) {
+    if (_playlistStore.deletePlaylist(playlistId)) {
+      notifyListeners();
+    }
+  }
+
+  /// Reorders a track inside user playlist [playlistId] from [oldIndex] to
+  /// [newIndex] and notifies listeners.
+  void reorderPlaylistTracks(String playlistId, int oldIndex, int newIndex) {
+    if (_playlistStore.reorderTracks(playlistId, oldIndex, newIndex)) {
+      notifyListeners();
+    }
+  }
+
+  /// Removes [trackId] from user playlist [playlistId] and notifies listeners.
+  void removeTrackFromPlaylist(String playlistId, String trackId) {
+    if (_playlistStore.removeTrackFromPlaylist(playlistId, trackId)) {
+      notifyListeners();
+    }
+  }
+
+  /// Updates [trackId] membership across all user playlists to match
+  /// [selectedPlaylistIds] and notifies listeners.
+  void setTrackPlaylists(String trackId, Set<String> selectedPlaylistIds) {
+    if (_playlistStore.setTrackPlaylists(trackId, selectedPlaylistIds)) {
+      notifyListeners();
+    }
   }
 
   /// Returns the [Track] matching [trackId], or `null` if not found.

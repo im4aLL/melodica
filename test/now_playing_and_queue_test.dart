@@ -370,7 +370,7 @@ void main() {
           closeTo(expectedSeconds, 6),
         );
 
-        // Add to Playlist opens the playlist picker and confirms selection.
+        // Add to Playlist opens the multi-select playlist picker and saves selection.
         await tester.tap(
           find.byKey(
             const ValueKey<String>('now_playing_add_to_playlist_button'),
@@ -379,11 +379,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Late Night Drive'), findsOneWidget);
-        await tester.tap(find.text('Late Night Drive'));
+        expect(find.text('Focus & Ambient'), findsOneWidget);
+        await tester.tap(find.text('Focus & Ambient'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('add_to_playlist_save_button')),
+        );
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Added "Glass Harbor" to Late Night Drive'),
+          find.text('Added "Glass Harbor" to Focus & Ambient'),
           findsOneWidget,
         );
       },

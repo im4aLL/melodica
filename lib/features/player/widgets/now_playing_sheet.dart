@@ -8,11 +8,9 @@ import '../../../app/theme/melodica_radii.dart';
 import '../../../app/theme/melodica_spacing.dart';
 import '../../../core/models/album_palette.dart';
 import '../../../core/models/playback_state.dart';
-import '../../../core/models/playlist.dart';
 import '../../../core/models/track.dart';
 import '../../../core/widgets/artwork_frame.dart';
-import '../../library/widgets/library_feedback.dart';
-import '../../library/widgets/track_overflow_sheet.dart';
+import '../../playlists/widgets/add_to_playlist_sheet.dart';
 import '../mock_playback_controller.dart';
 import '../now_playing_atmosphere.dart';
 import 'now_playing_controls.dart';
@@ -169,22 +167,16 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
       ..forward();
   }
 
-  /// Opens the mock playlist picker for [track] and shows confirmation.
+  /// Opens the multi-select playlist picker for [track].
   void _handleAddToPlaylist(BuildContext context, Track? track) {
     if (track == null) {
       return;
     }
 
-    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
-    showPlaylistPickerSheet(
+    showAddToPlaylistSheet(
       context: context,
       track: track,
-      onSelected: (Playlist playlist) {
-        showFloatingLibrarySnackBar(
-          messenger,
-          'Added "${track.title}" to ${playlist.name}',
-        );
-      },
+      controller: widget.controller,
     );
   }
 

@@ -45,4 +45,26 @@ class Playlist {
 
   /// Whether this is a user playlist or a built-in smart list.
   final PlaylistKind kind;
+
+  /// Whether this playlist is a system-managed smart list.
+  bool get isSmartList => kind != PlaylistKind.user;
+
+  /// Returns a copy of this [Playlist] with the specified fields updated.
+  Playlist copyWith({
+    String? id,
+    String? name,
+    List<String>? trackIds,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    PlaylistKind? kind,
+  }) {
+    return Playlist(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      trackIds: trackIds ?? this.trackIds,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      kind: kind ?? this.kind,
+    );
+  }
 }

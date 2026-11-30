@@ -424,7 +424,12 @@ void main() {
       await tester.tap(find.text('Add to Playlist'));
       await tester.pumpAndSettle();
       expect(find.text('Late Night Drive'), findsOneWidget);
-      await tester.tap(find.text('Late Night Drive'));
+      expect(find.text('Create New Playlist'), findsOneWidget);
+      await tester.tap(find.text('Focus & Ambient'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('add_to_playlist_save_button')),
+      );
       await tester.pumpAndSettle();
 
       // Re-open overflow sheet and open Delete dialog -> Cancel keeps 10 tracks.

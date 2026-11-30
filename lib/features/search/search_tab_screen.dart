@@ -12,6 +12,7 @@ import '../../core/widgets/artwork_frame.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/empty_error_state.dart';
 import '../../core/widgets/pressable_scale.dart';
+import '../library/widgets/track_overflow_sheet.dart';
 import '../player/mock_playback_controller.dart';
 
 /// Phase 1 Search tab screen with instant local filtering over mock tracks.
@@ -165,6 +166,23 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
                               track.formattedDuration,
                               style: MelodicaTypography.timestamp.copyWith(
                                 color: colors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(width: MelodicaSpacing.xs),
+                            PressableScale(
+                              semanticLabel: 'More actions for ${track.title}',
+                              onTap: () => showTrackOverflowSheet(
+                                context: context,
+                                track: track,
+                                controller: widget.controller,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(MelodicaSpacing.xs),
+                                child: Icon(
+                                  Ionicons.ellipsisVertical,
+                                  size: 18,
+                                  color: colors.textMuted,
+                                ),
                               ),
                             ),
                           ],
