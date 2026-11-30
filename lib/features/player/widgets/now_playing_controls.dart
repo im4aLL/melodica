@@ -10,7 +10,8 @@ import '../../../core/models/track.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../now_playing_atmosphere.dart';
 
-/// Top header bar for the Now Playing sheet with dismiss button and queue badge.
+/// Top header bar for the Now Playing sheet with collapse, queue badge, and
+/// optional stop-playback button.
 class NowPlayingHeader extends StatelessWidget {
   /// Creates a [NowPlayingHeader].
   const NowPlayingHeader({
@@ -18,6 +19,7 @@ class NowPlayingHeader extends StatelessWidget {
     required this.onClose,
     super.key,
     this.queueLabel,
+    this.onStop,
   });
 
   /// Active atmospheric colors.
@@ -26,8 +28,11 @@ class NowPlayingHeader extends StatelessWidget {
   /// Optional queue position label (for example `1 of 5`).
   final String? queueLabel;
 
-  /// Callback invoked when the dismiss button is tapped.
+  /// Callback invoked when the collapse button is tapped.
   final VoidCallback onClose;
+
+  /// Optional callback invoked when the stop/close playback button is tapped.
+  final VoidCallback? onStop;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +83,32 @@ class NowPlayingHeader extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 40),
+        if (onStop != null)
+          PressableScale(
+            key: const ValueKey<String>('now_playing_stop_button'),
+            semanticLabel: 'Stop and close Now Playing',
+            onTap: onStop,
+            child: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: atmosphere.controlSurface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: atmosphere.controlBorder,
+                  width: MelodicaSpacing.hairline,
+                ),
+              ),
+              child: Icon(
+                Ionicons.close,
+                color: atmosphere.textPrimary,
+                size: 20,
+              ),
+            ),
+          )
+        else
+          const SizedBox(width: 40),
       ],
     );
   }

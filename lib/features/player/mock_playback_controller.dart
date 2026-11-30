@@ -145,6 +145,20 @@ class MockPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stops playback, clears the active track and queue, and hides the
+  /// mini-player.
+  void stopPlayback() {
+    _state = PlaybackQueueState(
+      currentTrackId: null,
+      queueTrackIds: const <String>[],
+      position: Duration.zero,
+      isPlaying: false,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
   /// Advances to the next track in the active queue, wrapping to the start.
   void nextTrack() {
     final List<String> queue = _resolvedQueueIds();

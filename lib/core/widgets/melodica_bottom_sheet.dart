@@ -13,11 +13,13 @@ Future<T?> showMelodicaBottomSheet<T>({
   String? subtitle,
   bool isScrollControlled = true,
   bool useSafeArea = true,
+  bool useRootNavigator = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     useSafeArea: useSafeArea,
+    useRootNavigator: useRootNavigator,
     backgroundColor: Colors.transparent,
     elevation: 0,
     builder: (BuildContext sheetContext) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ionicons/ionicons.dart';
 import 'package:melodica/app/melodica_app.dart';
+import 'package:melodica/app/shell/melodica_bottom_nav_bar.dart';
 import 'package:melodica/app/theme/melodica_colors.dart';
 import 'package:melodica/core/fixtures/mock_fixtures.dart';
 import 'package:melodica/core/models/album_palette.dart';
@@ -414,7 +415,17 @@ void main() {
           MelodicaApp(playbackController: emptyController),
         );
 
-        await tester.tap(find.byType(MiniPlayer));
+        // MiniPlayer hides itself when no track is loaded.
+        expect(
+          find.byKey(const ValueKey<String>('mini_player_close_button')),
+          findsNothing,
+        );
+
+        // Open NowPlayingSheet directly to verify its idle state.
+        showNowPlayingSheet(
+          context: tester.element(find.byType(MelodicaBottomNavBar)),
+          controller: emptyController,
+        );
         await tester.pumpAndSettle();
 
         final Finder sheetFinder = find.byType(NowPlayingSheet);
@@ -446,6 +457,67 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Queue Is Empty'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'tapping close button on MiniPlayer stops playback and hides MiniPlayer',
+      (WidgetTester tester) async {
+        final MockPlaybackController controller = MockPlaybackController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(MelodicaApp(playbackController: controller));
+
+        expect(controller.currentTrack, isNotNull);
+        expect(
+          find.byKey(const ValueKey<String>('mini_player_close_button')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey<String>('mini_player_close_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(controller.currentTrack, isNull);
+        expect(controller.state.isPlaying, isFalse);
+        expect(controller.state.queueTrackIds, isEmpty);
+        expect(
+          find.byKey(const ValueKey<String>('mini_player_close_button')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'tapping stop button on NowPlayingSheet stops playback, pops sheet, and hides MiniPlayer',
+      (WidgetTester tester) async {
+        final MockPlaybackController controller = MockPlaybackController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(MelodicaApp(playbackController: controller));
+
+        await tester.tap(find.byType(MiniPlayer));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NowPlayingSheet), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('now_playing_stop_button')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey<String>('now_playing_stop_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NowPlayingSheet), findsNothing);
+        expect(controller.currentTrack, isNull);
+        expect(controller.state.isPlaying, isFalse);
+        expect(
+          find.byKey(const ValueKey<String>('mini_player_close_button')),
+          findsNothing,
+        );
       },
     );
 

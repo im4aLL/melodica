@@ -321,6 +321,14 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                   onClose: () =>
                                                       Navigator.of(context)
                                                           .pop(),
+                                                  onStop: track == null
+                                                      ? null
+                                                      : () {
+                                                          widget.controller
+                                                              .stopPlayback();
+                                                          Navigator.of(context)
+                                                              .pop();
+                                                        },
                                                 ),
                                               ],
                                             ),

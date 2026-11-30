@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -289,20 +287,16 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
   @override
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
-    final MediaQueryData mediaQuery = MediaQuery.of(context);
-    final double availableHeight = mediaQuery.size.height -
-        mediaQuery.viewInsets.bottom -
-        mediaQuery.padding.vertical;
-    final double maxBodyHeight = math.max(120.0, availableHeight * 0.68);
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxBodyHeight),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Flexible(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Flexible(
+          child: Scrollbar(
+            thumbVisibility: true,
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -314,10 +308,10 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
               ),
             ),
           ),
-          const SizedBox(height: MelodicaSpacing.md),
-          _buildActionButtons(colors),
-        ],
-      ),
+        ),
+        const SizedBox(height: MelodicaSpacing.md),
+        _buildActionButtons(colors),
+      ],
     );
   }
 }

@@ -164,25 +164,33 @@ class _MelodicaShellState extends State<MelodicaShell> {
                 ),
                 child: SafeArea(
                   top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      MiniPlayer(
-                        controller: widget.controller,
-                        onOpenNowPlaying: () => showNowPlayingSheet(
-                          context: context,
-                          controller: widget.controller,
-                        ),
-                      ),
-                      Divider(
-                        height: MelodicaSpacing.hairline,
-                        color: colors.borderHairline,
-                      ),
-                      MelodicaBottomNavBar(
-                        activeTab: _activeTab,
-                        onSelectTab: _handleSelectTab,
-                      ),
-                    ],
+                  child: ListenableBuilder(
+                    listenable: widget.controller,
+                    builder: (BuildContext context, Widget? child) {
+                      final bool hasActiveTrack =
+                          widget.controller.currentTrack != null;
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          MiniPlayer(
+                            controller: widget.controller,
+                            onOpenNowPlaying: () => showNowPlayingSheet(
+                              context: context,
+                              controller: widget.controller,
+                            ),
+                          ),
+                          if (hasActiveTrack)
+                            Divider(
+                              height: MelodicaSpacing.hairline,
+                              color: colors.borderHairline,
+                            ),
+                          MelodicaBottomNavBar(
+                            activeTab: _activeTab,
+                            onSelectTab: _handleSelectTab,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),

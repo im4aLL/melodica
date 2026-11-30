@@ -74,6 +74,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
       builder: (BuildContext context, Widget? child) {
         final MelodicaColors colors = context.melodicaColors;
         final Track? track = widget.controller.currentTrack;
+        if (track == null) {
+          return const SizedBox.shrink();
+        }
+
         final AlbumPalette palette = widget.controller.currentPalette;
         final bool isPlaying = widget.controller.state.isPlaying;
         final double progress = widget.controller.progress;
@@ -134,7 +138,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                track?.title ?? 'Nothing Playing',
+                                track.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: MelodicaTypography.titleMedium.copyWith(
@@ -143,8 +147,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                track?.artist ??
-                                    'Tap a track to start listening',
+                                track.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: MelodicaTypography.bodySmall.copyWith(
@@ -180,8 +183,23 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             alignment: Alignment.center,
                             child: Icon(
                               Ionicons.playSkipForward,
-                              size: 26,
+                              size: 24,
                               color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        PressableScale(
+                          key: const ValueKey<String>('mini_player_close_button'),
+                          semanticLabel: 'Close Now Playing',
+                          onTap: widget.controller.stopPlayback,
+                          child: Container(
+                            width: 36,
+                            height: 40,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Ionicons.close,
+                              size: 20,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ),

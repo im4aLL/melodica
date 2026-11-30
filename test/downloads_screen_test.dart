@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ionicons/ionicons.dart';
+import 'package:melodica/app/melodica_app.dart';
 import 'package:melodica/app/shell/melodica_shell_scope.dart';
 import 'package:melodica/app/theme/melodica_theme.dart';
 import 'package:melodica/core/models/download_item.dart';
@@ -462,6 +463,47 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Review & Save'), findsWidgets);
+      expect(find.byType(Scrollbar), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+    });
+
+    testWidgets('Review & Save shows all fields without clipping on standard viewport',
+        (WidgetTester tester) async {
+      final DownloadsController controller = DownloadsController(
+        initialItems: <DownloadItem>[
+          DownloadItem(
+            id: 'dl_ready',
+            url: 'https://cdn.example.org/audio/horizon_pulse.mp3',
+            status: DownloadStatus.readyToSave,
+            suggestedFileName: 'horizon_pulse.mp3',
+            title: 'Horizon Pulse',
+            artist: 'Mateo Alvarez',
+            album: 'Desert Telemetry',
+            progress: 1.0,
+            bytesReceived: 9830400,
+            totalBytes: 9830400,
+            createdAt: DateTime(2026, 11, 29, 19, 20),
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(400, 800)),
+          child: _wrapScreen(DownloadsTabScreen(controller: controller)),
+        ),
+      );
+
+      await tester.tap(find.text('Review & Save'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Title'), findsOneWidget);
+      expect(find.text('Artist'), findsOneWidget);
+      expect(find.text('Album'), findsOneWidget);
+      expect(find.text('Filename'), findsOneWidget);
       expect(find.text('Save'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
     });
@@ -599,6 +641,25 @@ void main() {
       await tester.tap(find.text('Dismiss'));
       await tester.pumpAndSettle();
       expect(find.byType(EmptyErrorState), findsOneWidget);
+    });
+
+    testWidgets(
+        'Review & Save opens above shell MiniPlayer and bottom nav so Save is tappable',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(const MelodicaApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Downloads'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Review & Save').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Save'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Save'), findsNothing);
     });
   });
 }
