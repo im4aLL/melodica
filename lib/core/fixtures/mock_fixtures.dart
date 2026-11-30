@@ -52,10 +52,16 @@ abstract final class MockFixtures {
     ),
   ];
 
-  /// Looks up a palette by [paletteId], falling back to the first palette.
+  /// Looks up a palette by [paletteId], resolving encoded extracted palettes
+  /// first and falling back to [palettes.first] when unmapped.
   static AlbumPalette paletteById(String? paletteId) {
     if (paletteId == null) {
       return palettes.first;
+    }
+
+    final AlbumPalette? extracted = AlbumPalette.tryParse(paletteId);
+    if (extracted != null) {
+      return extracted;
     }
 
     for (final AlbumPalette palette in palettes) {

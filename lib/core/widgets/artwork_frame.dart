@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -11,6 +13,7 @@ class ArtworkFrame extends StatelessWidget {
   const ArtworkFrame({
     super.key,
     this.imageProvider,
+    this.artworkCachePath,
     this.size = 56,
     this.borderRadius = MelodicaRadii.artwork,
     this.placeholderTint,
@@ -19,6 +22,9 @@ class ArtworkFrame extends StatelessWidget {
 
   /// Optional image provider for cached or embedded album artwork.
   final ImageProvider<Object>? imageProvider;
+
+  /// Optional local filesystem path to a cached artwork thumbnail.
+  final String? artworkCachePath;
 
   /// Width and height of the square artwork frame.
   final double size;
@@ -34,17 +40,29 @@ class ArtworkFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final int cachePx =
+        (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 512);
+    final ImageProvider<Object>? resolvedProvider = imageProvider ??
+        ((artworkCachePath != null && artworkCachePath!.isNotEmpty)
+            ? ResizeImage.resizeIfNeeded(
+                cachePx,
+                cachePx,
+                FileImage(File(artworkCachePath!)),
+              )
+            : null);
+
     return SizedBox(
       width: size,
       height: size,
       child: ClipRRect(
         borderRadius: borderRadius,
-        child: imageProvider != null
+        child: resolvedProvider != null
             ? Image(
-                image: imageProvider!,
+                image: resolvedProvider,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
+                gaplessPlayback: true,
                 errorBuilder: (
                   BuildContext context,
                   Object error,

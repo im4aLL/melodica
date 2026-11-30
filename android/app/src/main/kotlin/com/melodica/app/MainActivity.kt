@@ -12,6 +12,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var mediaStorageChannel: MethodChannel? = null
     private var mediaStorageHandler: MediaStorageHandler? = null
+    private var metadataChannel: MethodChannel? = null
+    private var metadataHandler: MetadataHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -23,6 +25,15 @@ class MainActivity : FlutterActivity() {
         channel.setMethodCallHandler(handler)
         mediaStorageHandler = handler
         mediaStorageChannel = channel
+
+        val metaHandler = MetadataHandler(this)
+        val metaChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MetadataHandler.CHANNEL_NAME,
+        )
+        metaChannel.setMethodCallHandler(metaHandler)
+        metadataHandler = metaHandler
+        metadataChannel = metaChannel
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -30,6 +41,10 @@ class MainActivity : FlutterActivity() {
         mediaStorageChannel = null
         mediaStorageHandler?.dispose()
         mediaStorageHandler = null
+        metadataChannel?.setMethodCallHandler(null)
+        metadataChannel = null
+        metadataHandler?.dispose()
+        metadataHandler = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

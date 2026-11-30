@@ -106,6 +106,7 @@ class SearchAlbumTile extends StatelessWidget {
           children: <Widget>[
             ArtworkFrame(
               size: 46,
+              artworkCachePath: album.artworkCachePath,
               borderRadius: MelodicaRadii.artwork,
               placeholderTint: palette.primaryAccent,
               placeholderIcon: Ionicons.discOutline,

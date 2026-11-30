@@ -239,6 +239,7 @@ class _ArtistAlbumCard extends StatelessWidget {
           children: <Widget>[
             ArtworkFrame(
               size: 136,
+              artworkCachePath: album.artworkCachePath,
               borderRadius: MelodicaRadii.card,
               placeholderTint: palette.primaryAccent,
             ),

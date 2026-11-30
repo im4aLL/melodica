@@ -51,6 +51,7 @@ class PlaylistArtworkCollage extends StatelessWidget {
           MockFixtures.paletteById(tracks.first.paletteId);
       return ArtworkFrame(
         size: size,
+        artworkCachePath: tracks.first.artworkCachePath,
         borderRadius: borderRadius,
         placeholderTint: palette.primaryAccent,
         placeholderIcon: Ionicons.musicalNote,
@@ -110,6 +111,7 @@ class PlaylistArtworkCollage extends StatelessWidget {
           builder: (BuildContext context, BoxConstraints constraints) {
             return ArtworkFrame(
               size: constraints.maxWidth,
+              artworkCachePath: track.artworkCachePath,
               borderRadius: BorderRadius.zero,
               placeholderTint: palette.primaryAccent,
               placeholderIcon: Ionicons.musicalNote,

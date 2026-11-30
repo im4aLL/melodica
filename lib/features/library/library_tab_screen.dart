@@ -501,6 +501,9 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
               setState(() {
                 _sortOrder = order;
               });
+              (widget.libraryController ??
+                      MelodicaShellScope.maybeOf(context)?.libraryController)
+                  ?.loadTracks(sortOrder: order);
             },
           ),
         ),

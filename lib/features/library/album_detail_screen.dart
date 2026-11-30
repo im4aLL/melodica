@@ -43,16 +43,17 @@ class AlbumDetailScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: controller,
         builder: (BuildContext context, Widget? child) {
-          final List<Track> liveTracks = _resolveAlbumTracks(controller.tracks);
+          final AlbumSummary liveAlbum = _resolveAlbum(controller.tracks);
+          final List<Track> liveTracks = liveAlbum.tracks;
           final AlbumPalette palette =
-              MockFixtures.paletteById(album.paletteId);
+              MockFixtures.paletteById(liveAlbum.paletteId);
           final String? activeTrackId = controller.currentTrack?.id;
 
           return Column(
             children: <Widget>[
               EditorialHeader(
-                title: album.title,
-                subtitle: album.artist,
+                title: liveAlbum.title,
+                subtitle: liveAlbum.artist,
                 compact: true,
                 leading: PressableScale(
                   semanticLabel: 'Back',
@@ -78,7 +79,7 @@ class AlbumDetailScreen extends StatelessWidget {
                       ),
                       sliver: SliverToBoxAdapter(
                         child: _AlbumHeroCard(
-                          album: album,
+                          album: liveAlbum,
                           tracks: liveTracks,
                           palette: palette,
                           onPlay: liveTracks.isEmpty
@@ -143,16 +144,23 @@ class AlbumDetailScreen extends StatelessWidget {
     );
   }
 
-  /// Resolves live album tracks from [allTracks] preserving album order.
-  List<Track> _resolveAlbumTracks(List<Track> allTracks) {
+  /// Resolves the live [AlbumSummary] from [allTracks], preserving album order.
+  AlbumSummary _resolveAlbum(List<Track> allTracks) {
     final List<AlbumSummary> albums = LibraryCatalog.groupAlbums(allTracks);
     for (final AlbumSummary candidate in albums) {
       if (candidate.title.toLowerCase() == album.title.toLowerCase() &&
           candidate.artist.toLowerCase() == album.artist.toLowerCase()) {
-        return candidate.tracks;
+        return candidate;
       }
     }
-    return const <Track>[];
+    return AlbumSummary(
+      title: album.title,
+      artist: album.artist,
+      tracks: const <Track>[],
+      paletteId: album.paletteId,
+      totalDuration: Duration.zero,
+      hasArtwork: false,
+    );
   }
 }
 
@@ -189,6 +197,7 @@ class _AlbumHeroCard extends StatelessWidget {
           children: <Widget>[
             ArtworkFrame(
               size: 108,
+              artworkCachePath: album.artworkCachePath,
               borderRadius: MelodicaRadii.artworkLarge,
               placeholderTint: palette.primaryAccent,
             ),

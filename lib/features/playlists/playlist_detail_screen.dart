@@ -479,6 +479,7 @@ class _UserPlaylistReorderableView extends StatelessWidget {
                         children: <Widget>[
                           ArtworkFrame(
                             size: 46,
+                            artworkCachePath: track.artworkCachePath,
                             placeholderTint: palette.primaryAccent,
                             placeholderIcon: track.hasArtwork
                                 ? Ionicons.musicalNote

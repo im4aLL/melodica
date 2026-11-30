@@ -133,6 +133,7 @@ class QuickAccessStrip extends StatelessWidget {
                         children: <Widget>[
                           ArtworkFrame(
                             size: 56,
+                            artworkCachePath: track.artworkCachePath,
                             placeholderTint: palette.primaryAccent,
                           ),
                           const SizedBox(width: MelodicaSpacing.sm),

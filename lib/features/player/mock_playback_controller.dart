@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/database/track_repository.dart';
 import '../../core/fixtures/mock_fixtures.dart';
 import '../../core/models/album_palette.dart';
 import '../../core/models/playback_state.dart';
@@ -20,12 +22,14 @@ class MockPlaybackController extends ChangeNotifier {
     List<Track>? tracks,
     List<Playlist>? playlists,
     PlaybackQueueState initialState = MockFixtures.initialPlaybackState,
+    this.trackRepository,
   })  : _tracks = List<Track>.of(tracks ?? MockFixtures.tracks),
         _playlistStore = PlaylistStore(initialPlaylists: playlists),
         _state = initialState;
 
   final List<Track> _tracks;
   final PlaylistStore _playlistStore;
+  final TrackRepository? trackRepository;
   PlaybackQueueState _state;
 
   /// All available mock tracks known to the controller.
@@ -180,6 +184,7 @@ class MockPlaybackController extends ChangeNotifier {
       isShuffleEnabled: _state.isShuffleEnabled,
       repeatMode: _state.repeatMode,
     );
+    _recordTrackPlayback(nextId);
     notifyListeners();
   }
 
@@ -205,6 +210,7 @@ class MockPlaybackController extends ChangeNotifier {
       isShuffleEnabled: _state.isShuffleEnabled,
       repeatMode: _state.repeatMode,
     );
+    _recordTrackPlayback(previousId);
     notifyListeners();
   }
 
@@ -226,6 +232,7 @@ class MockPlaybackController extends ChangeNotifier {
       isShuffleEnabled: _state.isShuffleEnabled,
       repeatMode: _state.repeatMode,
     );
+    _recordTrackPlayback(track.id);
     notifyListeners();
   }
 
@@ -247,6 +254,7 @@ class MockPlaybackController extends ChangeNotifier {
       isShuffleEnabled: true,
       repeatMode: _state.repeatMode,
     );
+    _recordTrackPlayback(shuffled.first.id);
     notifyListeners();
   }
 
@@ -312,8 +320,34 @@ class MockPlaybackController extends ChangeNotifier {
       isFavorite: !_tracks[index].isFavorite,
     );
     _tracks[index] = updated;
+    if (trackRepository != null) {
+      unawaited(
+        trackRepository!
+            .setFavorite(trackId, isFavorite: updated.isFavorite)
+            .catchError((_) => false),
+      );
+    }
     notifyListeners();
     return updated.isFavorite;
+  }
+
+  /// Updates in-memory playback counters and persists to SQLite when wired.
+  void _recordTrackPlayback(String trackId) {
+    final DateTime now = DateTime.now();
+    final int index = _tracks.indexWhere((Track item) => item.id == trackId);
+    if (index >= 0) {
+      _tracks[index] = _tracks[index].copyWith(
+        lastPlayedAt: now,
+        playCount: _tracks[index].playCount + 1,
+      );
+    }
+    if (trackRepository != null) {
+      unawaited(
+        trackRepository!
+            .recordPlayback(trackId, playedAt: now)
+            .catchError((_) => false),
+      );
+    }
   }
 
   /// Replaces the controller's in-memory tracks (and optionally [playlists])

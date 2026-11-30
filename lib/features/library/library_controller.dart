@@ -7,6 +7,7 @@ import '../../core/models/track.dart';
 import '../../core/platform/media_storage/media_storage_gateway.dart';
 import '../../core/platform/media_storage/media_storage_models.dart';
 import '../player/mock_playback_controller.dart';
+import 'library_models.dart';
 import 'library_sync_service.dart';
 
 /// Coordinates runtime media permissions, MediaStore library synchronization,
@@ -37,6 +38,7 @@ class LibraryController extends ChangeNotifier {
   String? _lastError;
   Future<void>? _activeInitFuture;
   Future<LibrarySyncResult?>? _activeSyncFuture;
+  int _loadTracksEpoch = 0;
 
   /// Current audio storage permission status.
   MediaPermissionStatus get permissionStatus => _permissionStatus;
@@ -185,6 +187,35 @@ class LibraryController extends ChangeNotifier {
       _lastError = error.toString();
       _safeNotify();
       return false;
+    }
+  }
+
+  /// Reloads tracks from SQLite ordered by [sortOrder] and updates the
+  /// playback controller's live library list without overwriting user playlists.
+  Future<void> loadTracks({
+    SongSortOrder sortOrder = SongSortOrder.titleAsc,
+  }) async {
+    final int requestEpoch = ++_loadTracksEpoch;
+    final TrackSortOrder sqlOrder = switch (sortOrder) {
+      SongSortOrder.titleAsc => TrackSortOrder.titleAsc,
+      SongSortOrder.recentlyAdded => TrackSortOrder.recentlyAdded,
+      SongSortOrder.artist => TrackSortOrder.artist,
+    };
+
+    try {
+      final List<Track> tracks =
+          await _trackRepository.getAllTracks(sortOrder: sqlOrder);
+
+      if (_disposed || requestEpoch != _loadTracksEpoch) {
+        return;
+      }
+
+      _playbackController.replaceLibrary(tracks: tracks);
+    } catch (error) {
+      if (!_disposed && requestEpoch == _loadTracksEpoch) {
+        _lastError = error.toString();
+        _safeNotify();
+      }
     }
   }
 

@@ -127,6 +127,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                           tag: nowPlayingArtworkHeroTag,
                           child: ArtworkFrame(
                             size: 42,
+                            artworkCachePath: track.artworkCachePath,
                             borderRadius: MelodicaRadii.artwork,
                             placeholderTint: palette.primaryAccent,
                           ),

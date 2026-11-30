@@ -82,6 +82,7 @@ class TrackListTile extends StatelessWidget {
               else
                 ArtworkFrame(
                   size: 46,
+                  artworkCachePath: track.artworkCachePath,
                   placeholderTint: palette.primaryAccent,
                 ),
               const SizedBox(width: MelodicaSpacing.sm),

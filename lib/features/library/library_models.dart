@@ -85,6 +85,7 @@ class AlbumSummary {
     required this.paletteId,
     required this.totalDuration,
     required this.hasArtwork,
+    this.artworkCachePath,
   });
 
   /// Album title.
@@ -105,6 +106,9 @@ class AlbumSummary {
   /// Whether at least one track in this album has artwork.
   final bool hasArtwork;
 
+  /// Optional cached thumbnail path from the album's representative track.
+  final String? artworkCachePath;
+
   /// Formatted total duration (`m:ss` or `h:mm:ss`).
   String get formattedDuration => Track.formatDuration(totalDuration);
 }
@@ -119,6 +123,7 @@ class ArtistSummary {
     required this.looseSongs,
     required this.allSongs,
     required this.paletteId,
+    this.artworkCachePath,
   });
 
   /// Effective album artist name.
@@ -135,6 +140,9 @@ class ArtistSummary {
 
   /// Representative palette key for artist artwork framing.
   final String? paletteId;
+
+  /// Optional cached thumbnail path from a representative track.
+  final String? artworkCachePath;
 
   /// Formatted album and song count summary (e.g., `1 album - 4 songs`).
   String get metadataSummary {
@@ -199,6 +207,7 @@ abstract final class LibraryCatalog {
         looseSongs: looseSongs,
         allSongs: allSongs,
         paletteId: paletteId,
+        artworkCachePath: _pickArtworkCachePath(artistTracks),
       );
     }).toList(growable: false);
   }
@@ -238,6 +247,7 @@ abstract final class LibraryCatalog {
         paletteId: _pickPaletteId(orderedTracks),
         totalDuration: totalDuration,
         hasArtwork: hasArtwork,
+        artworkCachePath: _pickArtworkCachePath(orderedTracks),
       );
     }).toList(growable: false);
 
@@ -316,6 +326,17 @@ abstract final class LibraryCatalog {
       }
     }
     return tracks.isNotEmpty ? tracks.first.paletteId : null;
+  }
+
+  /// Picks the first available cached artwork path from [tracks].
+  static String? _pickArtworkCachePath(List<Track> tracks) {
+    for (final Track track in tracks) {
+      final String? path = track.artworkCachePath;
+      if (track.hasArtwork && path != null && path.isNotEmpty) {
+        return path;
+      }
+    }
+    return null;
   }
 
   /// Compares tracks inside an album by disc number, track number, then title.

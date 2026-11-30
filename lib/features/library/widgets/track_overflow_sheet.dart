@@ -118,6 +118,7 @@ class _TrackOverflowContent extends StatelessWidget {
           children: <Widget>[
             ArtworkFrame(
               size: 48,
+              artworkCachePath: latestTrack.artworkCachePath,
               placeholderTint: palette.primaryAccent,
             ),
             const SizedBox(width: MelodicaSpacing.sm),

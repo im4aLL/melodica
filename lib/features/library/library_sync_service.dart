@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/artwork/artwork_cache_service.dart';
 import '../../core/database/track_repository.dart';
 import '../../core/models/track.dart';
 import '../../core/platform/media_storage/media_storage_gateway.dart';
@@ -51,11 +54,13 @@ class LibrarySyncService {
     required this._mediaStorageGateway,
     required this._trackRepository,
     this._metadataService,
+    this._artworkCacheService,
   });
 
   final MediaStorageGateway _mediaStorageGateway;
   final TrackRepository _trackRepository;
   final MetadataService? _metadataService;
+  final ArtworkCacheService? _artworkCacheService;
 
   /// Scans the watched folder via [MediaStorageGateway], inserts newly
   /// discovered files, updates modified files, and removes externally deleted
@@ -84,7 +89,8 @@ class LibrarySyncService {
 
       matchedIds.add(existing.id);
 
-      if (_hasFileChanged(existing, scanned)) {
+      if (_hasFileChanged(existing, scanned) ||
+          await _isCachedArtworkMissing(existing)) {
         final Track updated = await _buildUpdatedTrack(existing, scanned);
         toUpsert.add(updated);
         updatedCount++;
@@ -142,6 +148,12 @@ class LibrarySyncService {
     final String artist = _nonEmptyOrFallback(metadata?.artist, 'Unknown Artist');
     final String album = _nonEmptyOrFallback(metadata?.album, 'Unknown Album');
     final String? albumArtist = _trimOrNull(metadata?.albumArtist);
+    final CachedArtworkResult? cachedArtwork =
+        await _safeCacheArtwork(metadata, label: album);
+
+    final bool resolvedHasArtwork = _artworkCacheService != null
+        ? cachedArtwork != null
+        : (metadata?.hasArtwork ?? false);
 
     return Track(
       id: _deriveTrackId(scanned),
@@ -156,7 +168,9 @@ class LibrarySyncService {
       trackNumber: metadata?.trackNumber,
       discNumber: metadata?.discNumber,
       duration: metadata?.duration ?? Duration.zero,
-      hasArtwork: metadata?.artworkBytes != null,
+      artworkCachePath: cachedArtwork?.cachePath,
+      paletteId: cachedArtwork?.palette?.id,
+      hasArtwork: resolvedHasArtwork,
       dateAdded: scanned.dateAdded,
       fileSizeBytes: scanned.fileSizeBytes,
       lastModified: scanned.lastModified,
@@ -172,10 +186,11 @@ class LibrarySyncService {
     final bool contentChanged = existing.fileSizeBytes != scanned.fileSizeBytes ||
         existing.lastModified?.millisecondsSinceEpoch !=
             scanned.lastModified?.millisecondsSinceEpoch;
+    final bool missingCache = await _isCachedArtworkMissing(existing);
 
     ExtractedAudioMetadata? metadata;
 
-    if (contentChanged && !existing.hasCustomMetadata) {
+    if ((contentChanged || missingCache) && !existing.hasCustomMetadata) {
       metadata = await _safeReadMetadata(scanned);
     }
 
@@ -184,6 +199,22 @@ class LibrarySyncService {
         !existing.hasCustomMetadata &&
         existing.fileName != scanned.fileName &&
         existing.title == _fallbackTitleFromFileName(existing.fileName);
+    final String resolvedAlbum = metadata != null
+        ? _nonEmptyOrFallback(metadata.album, 'Unknown Album')
+        : existing.album;
+    final CachedArtworkResult? cachedArtwork = metadata != null
+        ? await _safeCacheArtwork(metadata, label: resolvedAlbum)
+        : null;
+
+    final bool shouldClearArtwork = metadata != null &&
+        (_artworkCacheService != null
+            ? cachedArtwork == null
+            : !metadata.hasArtwork);
+    final bool? updatedHasArtwork = metadata != null
+        ? (_artworkCacheService != null
+            ? cachedArtwork != null
+            : metadata.hasArtwork)
+        : null;
 
     return existing.copyWith(
       mediaStoreId: scanned.mediaStoreId,
@@ -205,14 +236,50 @@ class LibrarySyncService {
       albumArtist: metadata != null ? _trimOrNull(metadata.albumArtist) : null,
       clearAlbumArtist:
           metadata != null && _trimOrNull(metadata.albumArtist) == null,
-      album: metadata != null
-          ? _nonEmptyOrFallback(metadata.album, 'Unknown Album')
-          : null,
+      album: metadata != null ? resolvedAlbum : null,
       trackNumber: metadata?.trackNumber,
       discNumber: metadata?.discNumber,
       duration: metadata?.duration,
-      hasArtwork: metadata != null ? metadata.artworkBytes != null : null,
+      artworkCachePath: cachedArtwork?.cachePath,
+      clearArtworkCachePath: shouldClearArtwork,
+      paletteId: cachedArtwork?.palette?.id,
+      clearPaletteId: shouldClearArtwork,
+      hasArtwork: updatedHasArtwork,
     );
+  }
+
+  /// Returns `true` when [existing] expects cached artwork on disk but the
+  /// thumbnail file is missing (for example after OS cache eviction).
+  Future<bool> _isCachedArtworkMissing(Track existing) async {
+    if (_artworkCacheService == null || !existing.hasArtwork) {
+      return false;
+    }
+    final String? cachePath = existing.artworkCachePath;
+    if (cachePath == null || cachePath.isEmpty) {
+      return true;
+    }
+    return !await File(cachePath).exists();
+  }
+
+  /// Caches downscaled artwork and extracts its palette when bytes exist.
+  Future<CachedArtworkResult?> _safeCacheArtwork(
+    ExtractedAudioMetadata? metadata, {
+    required String label,
+  }) async {
+    final ArtworkCacheService? cacheService = _artworkCacheService;
+    final Uint8List? bytes = metadata?.artworkBytes;
+    if (cacheService == null || bytes == null || bytes.isEmpty) {
+      return null;
+    }
+
+    try {
+      return await cacheService.cacheArtworkAndExtractPalette(
+        bytes,
+        label: label,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Reads metadata without allowing malformed files to crash the sync loop.

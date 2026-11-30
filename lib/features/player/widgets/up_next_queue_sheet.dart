@@ -287,6 +287,7 @@ class _CurrentQueueTrackCard extends StatelessWidget {
         children: <Widget>[
           ArtworkFrame(
             size: 44,
+            artworkCachePath: track.artworkCachePath,
             borderRadius: MelodicaRadii.artwork,
             placeholderTint: palette.primaryAccent,
           ),
@@ -404,6 +405,7 @@ class _UpNextTrackRow extends StatelessWidget {
                     children: <Widget>[
                       ArtworkFrame(
                         size: 42,
+                        artworkCachePath: track.artworkCachePath,
                         borderRadius: MelodicaRadii.artwork,
                         placeholderTint: palette.primaryAccent,
                       ),

@@ -373,6 +373,8 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                           nowPlayingArtworkHeroTag,
                                                       child: ArtworkFrame(
                                                         size: artworkSize,
+                                                        artworkCachePath: track
+                                                            ?.artworkCachePath,
                                                         borderRadius:
                                                             MelodicaRadii
                                                                 .artworkLarge,

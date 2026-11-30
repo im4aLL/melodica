@@ -41,6 +41,7 @@ class ArtistRowCard extends StatelessWidget {
           children: <Widget>[
             ArtworkFrame(
               size: 48,
+              artworkCachePath: artist.artworkCachePath,
               borderRadius: MelodicaRadii.pillRadius,
               placeholderTint: palette.primaryAccent,
               placeholderIcon: Ionicons.person,
@@ -119,6 +120,7 @@ class AlbumGridCard extends StatelessWidget {
                 ) {
                   return ArtworkFrame(
                     size: constraints.biggest.shortestSide,
+                    artworkCachePath: album.artworkCachePath,
                     borderRadius: MelodicaRadii.card,
                     placeholderTint: palette.primaryAccent,
                   );
