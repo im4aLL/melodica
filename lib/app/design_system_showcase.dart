@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../core/fixtures/mock_fixtures.dart';
 import '../core/models/album_palette.dart';
@@ -87,7 +88,7 @@ class DesignSystemShowcase extends StatelessWidget {
                     vertical: MelodicaSpacing.md,
                   ),
                   child: EmptyErrorState(
-                    icon: Icons.library_music_outlined,
+                    icon: Ionicons.discOutline,
                     title: 'Music/Melodica is Ready',
                     message:
                         '${MockFixtures.tracks.length} mock tracks, '
@@ -177,7 +178,7 @@ class _ThemeTogglePill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              isDarkMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              isDarkMode ? Ionicons.sunny : Ionicons.moon,
               size: 16,
               color: colors.accent,
             ),

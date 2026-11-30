@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_motion.dart';
@@ -42,7 +43,7 @@ class ArtistRowCard extends StatelessWidget {
               size: 48,
               borderRadius: MelodicaRadii.pillRadius,
               placeholderTint: palette.primaryAccent,
-              placeholderIcon: Icons.person_rounded,
+              placeholderIcon: Ionicons.person,
             ),
             const SizedBox(width: MelodicaSpacing.md),
             Expanded(
@@ -70,7 +71,7 @@ class ArtistRowCard extends StatelessWidget {
               ),
             ),
             Icon(
-              Icons.chevron_right_rounded,
+              Ionicons.chevronForward,
               color: colors.textMuted,
               size: 20,
             ),
@@ -173,7 +174,7 @@ class SongSortBar extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Icon(
-            Icons.sort_rounded,
+            Ionicons.swapVertical,
             size: 16,
             color: colors.textMuted,
           ),

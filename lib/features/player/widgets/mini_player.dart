@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_motion.dart';
@@ -11,6 +12,7 @@ import '../../../core/widgets/artwork_frame.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/translucent_surface.dart';
 import '../mock_playback_controller.dart';
+import 'now_playing_sheet.dart';
 
 /// Persistent floating mini-player docked directly above the bottom navigation
 /// bar.
@@ -117,10 +119,13 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     ),
                     child: Row(
                       children: <Widget>[
-                        ArtworkFrame(
-                          size: 42,
-                          borderRadius: MelodicaRadii.artwork,
-                          placeholderTint: palette.primaryAccent,
+                        Hero(
+                          tag: nowPlayingArtworkHeroTag,
+                          child: ArtworkFrame(
+                            size: 42,
+                            borderRadius: MelodicaRadii.artwork,
+                            placeholderTint: palette.primaryAccent,
+                          ),
                         ),
                         const SizedBox(width: MelodicaSpacing.sm),
                         Expanded(
@@ -159,8 +164,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             alignment: Alignment.center,
                             child: Icon(
                               isPlaying
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
+                                  ? Ionicons.pause
+                                  : Ionicons.play,
                               size: 26,
                               color: colors.textPrimary,
                             ),
@@ -174,7 +179,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             height: 40,
                             alignment: Alignment.center,
                             child: Icon(
-                              Icons.skip_next_rounded,
+                              Ionicons.playSkipForward,
                               size: 26,
                               color: colors.textPrimary,
                             ),

@@ -4,7 +4,7 @@ import '../../features/downloads/downloads_tab_screen.dart';
 import '../../features/library/library_tab_screen.dart';
 import '../../features/player/mock_playback_controller.dart';
 import '../../features/player/widgets/mini_player.dart';
-import '../../features/player/widgets/now_playing_placeholder_sheet.dart';
+import '../../features/player/widgets/now_playing_sheet.dart';
 import '../../features/playlists/playlists_tab_screen.dart';
 import '../../features/search/search_tab_screen.dart';
 import '../theme/melodica_colors.dart';
@@ -169,7 +169,7 @@ class _MelodicaShellState extends State<MelodicaShell> {
                     children: <Widget>[
                       MiniPlayer(
                         controller: widget.controller,
-                        onOpenNowPlaying: () => showNowPlayingPlaceholderSheet(
+                        onOpenNowPlaying: () => showNowPlayingSheet(
                           context: context,
                           controller: widget.controller,
                         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_radii.dart';
@@ -38,7 +39,7 @@ Future<void> showDeleteTrackDialog({
                   borderRadius: MelodicaRadii.card,
                 ),
                 child: Icon(
-                  Icons.delete_outline_rounded,
+                  Ionicons.trashOutline,
                   color: colors.error,
                 ),
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../app/shell/melodica_shell_scope.dart';
 import '../../app/theme/melodica_colors.dart';
@@ -59,7 +60,7 @@ class AlbumDetailScreen extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(MelodicaSpacing.xs),
                     child: Icon(
-                      Icons.arrow_back_rounded,
+                      Ionicons.arrowBack,
                       color: colors.textPrimary,
                     ),
                   ),
@@ -246,7 +247,7 @@ class _AlbumHeroCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         Icon(
-                          Icons.play_arrow_rounded,
+                          Ionicons.play,
                           size: 20,
                           color: colors.onAccent,
                         ),
@@ -279,7 +280,7 @@ class _AlbumHeroCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         Icon(
-                          Icons.shuffle_rounded,
+                          Ionicons.shuffle,
                           size: 18,
                           color: colors.textPrimary,
                         ),

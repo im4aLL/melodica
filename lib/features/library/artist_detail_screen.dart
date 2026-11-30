@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../app/shell/melodica_shell_scope.dart';
 import '../../app/theme/melodica_colors.dart';
@@ -70,7 +71,7 @@ class ArtistDetailScreen extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(MelodicaSpacing.xs),
                     child: Icon(
-                      Icons.arrow_back_rounded,
+                      Ionicons.arrowBack,
                       color: colors.textPrimary,
                     ),
                   ),

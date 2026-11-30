@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ionicons/ionicons.dart';
 import 'package:melodica/app/melodica_app.dart';
 import 'package:melodica/core/fixtures/mock_fixtures.dart';
 import 'package:melodica/core/models/playback_state.dart';
@@ -396,7 +397,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // First track in Title A-Z is Canopy Drift (currently favorited -> shows Unfavorite).
-      await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+      await tester.tap(find.byIcon(Ionicons.ellipsisVertical).first);
       await tester.pumpAndSettle();
 
       expect(find.text('Play Next'), findsOneWidget);
@@ -416,7 +417,7 @@ void main() {
       );
 
       // Re-open overflow sheet: label now reads Favorite, and test Add to Playlist.
-      await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+      await tester.tap(find.byIcon(Ionicons.ellipsisVertical).first);
       await tester.pumpAndSettle();
       expect(find.text('Favorite'), findsOneWidget);
 
@@ -427,7 +428,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Re-open overflow sheet and open Delete dialog -> Cancel keeps 10 tracks.
-      await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+      await tester.tap(find.byIcon(Ionicons.ellipsisVertical).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete from Device'));
       await tester.pumpAndSettle();
@@ -438,7 +439,7 @@ void main() {
       expect(find.text('10 local tracks'), findsOneWidget);
 
       // Re-open Delete dialog and confirm -> removes track and updates count to 9.
-      await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+      await tester.tap(find.byIcon(Ionicons.ellipsisVertical).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete from Device'));
       await tester.pumpAndSettle();
@@ -454,7 +455,7 @@ void main() {
       await tester.pumpWidget(const MelodicaApp());
 
       // Open Library settings sheet.
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byIcon(Ionicons.settingsOutline));
       await tester.pumpAndSettle();
       expect(find.text('Dev State Preview'), findsOneWidget);
 
@@ -466,7 +467,7 @@ void main() {
       expect(find.text('Internal Storage / Music / Melodica'), findsOneWidget);
 
       // Switch to Permission Needed via settings.
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byIcon(Ionicons.settingsOutline));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Permission'));
       await tester.pumpAndSettle();
@@ -474,7 +475,7 @@ void main() {
       expect(find.text('Grant Audio Access'), findsOneWidget);
 
       // Switch to Permanently Denied via settings.
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byIcon(Ionicons.settingsOutline));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Denied'));
       await tester.pumpAndSettle();
@@ -487,7 +488,7 @@ void main() {
       expect(find.text('10 local tracks'), findsOneWidget);
 
       // Switch back to Empty Folder and tap "Download from URL" -> navigates to Downloads tab.
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byIcon(Ionicons.settingsOutline));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Empty Folder'));
       await tester.pumpAndSettle();

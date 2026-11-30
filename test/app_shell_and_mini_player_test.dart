@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ionicons/ionicons.dart';
 import 'package:melodica/app/melodica_app.dart';
 import 'package:melodica/app/shell/melodica_bottom_nav_bar.dart';
 import 'package:melodica/app/theme/melodica_colors.dart';
@@ -10,7 +11,7 @@ import 'package:melodica/core/widgets/empty_error_state.dart';
 import 'package:melodica/core/widgets/translucent_surface.dart';
 import 'package:melodica/features/player/mock_playback_controller.dart';
 import 'package:melodica/features/player/widgets/mini_player.dart';
-import 'package:melodica/features/player/widgets/now_playing_placeholder_sheet.dart';
+import 'package:melodica/features/player/widgets/now_playing_sheet.dart';
 
 void main() {
   group('MockPlaybackController', () {
@@ -131,16 +132,16 @@ void main() {
         (WidgetTester tester) async {
       await tester.pumpWidget(const MelodicaApp());
 
-      expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+      expect(find.byIcon(Ionicons.sunny), findsOneWidget);
       expect(
         Theme.of(tester.element(find.byType(MelodicaBottomNavBar))).brightness,
         Brightness.dark,
       );
 
-      await tester.tap(find.byIcon(Icons.light_mode_rounded));
+      await tester.tap(find.byIcon(Ionicons.sunny));
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
+      expect(find.byIcon(Ionicons.moon), findsOneWidget);
       expect(
         Theme.of(tester.element(find.byType(MelodicaBottomNavBar))).brightness,
         Brightness.light,
@@ -299,18 +300,18 @@ void main() {
       await tester.tap(
         find.descendant(
           of: miniPlayerFinder,
-          matching: find.byIcon(Icons.pause_rounded),
+          matching: find.byIcon(Ionicons.pause),
         ),
       );
       await tester.pumpAndSettle();
       expect(controller.state.isPlaying, isFalse);
-      expect(find.byType(NowPlayingPlaceholderSheet), findsNothing);
+      expect(find.byType(NowPlayingSheet), findsNothing);
 
       // Advance to next track via mini-player button.
       await tester.tap(
         find.descendant(
           of: miniPlayerFinder,
-          matching: find.byIcon(Icons.skip_next_rounded),
+          matching: find.byIcon(Ionicons.playSkipForward),
         ),
       );
       await tester.pumpAndSettle();
@@ -384,7 +385,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final Finder sheetFinder = find.byType(NowPlayingPlaceholderSheet);
+      final Finder sheetFinder = find.byType(NowPlayingSheet);
       expect(sheetFinder, findsOneWidget);
       expect(find.text('NOW PLAYING'), findsOneWidget);
 
@@ -392,7 +393,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: sheetFinder,
-          matching: find.byIcon(Icons.skip_next_rounded),
+          matching: find.byIcon(Ionicons.playSkipForward),
         ),
       );
       await tester.pumpAndSettle();
@@ -401,7 +402,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: sheetFinder,
-          matching: find.byIcon(Icons.skip_previous_rounded),
+          matching: find.byIcon(Ionicons.playSkipBack),
         ),
       );
       await tester.pumpAndSettle();
@@ -410,14 +411,14 @@ void main() {
       await tester.tap(
         find.descendant(
           of: sheetFinder,
-          matching: find.byIcon(Icons.pause_rounded),
+          matching: find.byIcon(Ionicons.pause),
         ),
       );
       await tester.pumpAndSettle();
       expect(controller.state.isPlaying, isFalse);
 
       // Close sheet.
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      await tester.tap(find.byIcon(Ionicons.chevronDown));
       await tester.pumpAndSettle();
       expect(sheetFinder, findsNothing);
 

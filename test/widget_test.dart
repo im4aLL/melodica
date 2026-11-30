@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ionicons/ionicons.dart';
 import 'package:melodica/app/design_system_showcase.dart';
 import 'package:melodica/app/theme/melodica_colors.dart';
 import 'package:melodica/app/theme/melodica_theme.dart';
@@ -157,7 +158,7 @@ void main() {
                   child: const Text('Sheet Body'),
                 ),
                 EmptyErrorState(
-                  icon: Icons.error_outline_rounded,
+                  icon: Ionicons.ban,
                   title: 'Nothing Found',
                   message: 'Try another query.',
                   isError: true,
@@ -177,7 +178,7 @@ void main() {
     expect(find.text('10 tracks'), findsOneWidget);
     expect(find.text('Subtitle without title'), findsOneWidget);
     expect(find.text('Sheet Body'), findsOneWidget);
-    expect(find.byIcon(Icons.music_note_rounded), findsOneWidget);
+    expect(find.byIcon(Ionicons.musicalNote), findsOneWidget);
 
     await tester.tap(find.byType(PressableScale).first);
     expect(tapped, isTrue);

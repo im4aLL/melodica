@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_radii.dart';
@@ -43,7 +44,7 @@ class LibraryEmptyFolderView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           EmptyErrorState(
-            icon: Icons.library_music_outlined,
+            icon: Ionicons.discOutline,
             title: 'No Local Tracks',
             message:
                 'Add .mp3, .m4a, .flac, .ogg, .wav, or .opus files to Music/Melodica/ on your device, then tap Rescan.',
@@ -90,7 +91,7 @@ class LibraryEmptyFolderView extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
                           Icon(
-                            Icons.refresh_rounded,
+                            Ionicons.refresh,
                             size: 16,
                             color: colors.textPrimary,
                           ),
@@ -150,8 +151,8 @@ class LibraryPermissionView extends StatelessWidget {
         children: <Widget>[
           EmptyErrorState(
             icon: isPermanentlyDenied
-                ? Icons.block_rounded
-                : Icons.folder_shared_outlined,
+                ? Ionicons.ban
+                : Ionicons.folderOpenOutline,
             title: isPermanentlyDenied
                 ? 'Permission Permanently Denied'
                 : 'Audio Access Needed',

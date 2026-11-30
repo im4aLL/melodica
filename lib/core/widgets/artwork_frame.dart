@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../app/theme/melodica_colors.dart';
 import '../../app/theme/melodica_radii.dart';
@@ -13,7 +14,7 @@ class ArtworkFrame extends StatelessWidget {
     this.size = 56,
     this.borderRadius = MelodicaRadii.artwork,
     this.placeholderTint,
-    this.placeholderIcon = Icons.music_note_rounded,
+    this.placeholderIcon = Ionicons.musicalNote,
   });
 
   /// Optional image provider for cached or embedded album artwork.

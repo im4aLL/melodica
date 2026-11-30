@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_radii.dart';
@@ -88,8 +89,8 @@ Future<void> showLibrarySettingsSheet({
                 children: <Widget>[
                   Icon(
                     isDarkMode
-                        ? Icons.light_mode_rounded
-                        : Icons.dark_mode_rounded,
+                        ? Ionicons.sunny
+                        : Ionicons.moon,
                     size: 20,
                     color: colors.textPrimary,
                   ),

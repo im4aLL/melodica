@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_radii.dart';
@@ -113,7 +114,7 @@ class TrackListTile extends StatelessWidget {
               if (track.isFavorite) ...<Widget>[
                 const SizedBox(width: MelodicaSpacing.xs),
                 Icon(
-                  Icons.favorite_rounded,
+                  Ionicons.heart,
                   size: 14,
                   color: colors.textPrimary,
                 ),
@@ -131,7 +132,7 @@ class TrackListTile extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(MelodicaSpacing.xs),
                   child: Icon(
-                    Icons.more_vert_rounded,
+                    Ionicons.ellipsisVertical,
                     size: 18,
                     color: colors.textSecondary,
                   ),

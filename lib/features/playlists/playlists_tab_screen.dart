@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../app/shell/melodica_shell_scope.dart';
 import '../../app/theme/melodica_colors.dart';
@@ -96,8 +97,8 @@ class PlaylistsTabScreen extends StatelessWidget {
                       ArtworkFrame(
                         size: 50,
                         placeholderIcon: isSmart
-                            ? Icons.auto_awesome_rounded
-                            : Icons.queue_music_rounded,
+                            ? Ionicons.sparkles
+                            : Ionicons.listOutline,
                       ),
                       const SizedBox(width: MelodicaSpacing.md),
                       Expanded(
@@ -123,7 +124,7 @@ class PlaylistsTabScreen extends StatelessWidget {
                         ),
                       ),
                       Icon(
-                        Icons.chevron_right_rounded,
+                        Ionicons.chevronForward,
                         color: colors.textMuted,
                         size: 20,
                       ),
@@ -171,7 +172,7 @@ class _PlaylistPreviewPage extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(MelodicaSpacing.xs),
                 child: Icon(
-                  Icons.arrow_back_rounded,
+                  Ionicons.arrowBack,
                   color: colors.textPrimary,
                 ),
               ),

@@ -50,6 +50,50 @@ class MockPlaybackController extends ChangeNotifier {
   AlbumPalette get currentPalette =>
       MockFixtures.paletteById(currentTrack?.paletteId);
 
+  /// Resolved ordered list of [Track] objects currently in the active queue.
+  List<Track> get queueTracks {
+    final List<Track> resolved = <Track>[];
+
+    for (final String trackId in _state.queueTrackIds) {
+      final Track? track = _findTrackById(trackId);
+      if (track != null) {
+        resolved.add(track);
+      }
+    }
+
+    return List<Track>.unmodifiable(resolved);
+  }
+
+  /// Zero-based index of [currentTrack] within [PlaybackQueueState.queueTrackIds],
+  /// or `-1` when no current track is present in the queue.
+  int get currentQueueIndex {
+    final String? trackId = _state.currentTrackId;
+    if (trackId == null) {
+      return -1;
+    }
+
+    return _state.queueTrackIds.indexOf(trackId);
+  }
+
+  /// Ordered list of upcoming [Track] items strictly after [currentTrack].
+  List<Track> get upNextTracks {
+    final int currentIndex = currentQueueIndex;
+
+    if (currentIndex < 0 || currentIndex + 1 >= _state.queueTrackIds.length) {
+      return const <Track>[];
+    }
+
+    final List<Track> upcoming = <Track>[];
+    for (int i = currentIndex + 1; i < _state.queueTrackIds.length; i++) {
+      final Track? track = _findTrackById(_state.queueTrackIds[i]);
+      if (track != null) {
+        upcoming.add(track);
+      }
+    }
+
+    return List<Track>.unmodifiable(upcoming);
+  }
+
   /// Normalized playback progress in the range `0.0` to `1.0`.
   double get progress {
     final Track? track = currentTrack;
@@ -306,6 +350,136 @@ class MockPlaybackController extends ChangeNotifier {
       repeatMode: _state.repeatMode,
     );
     notifyListeners();
+  }
+
+  /// Toggles shuffle mode on or off in mock playback state.
+  void toggleShuffle() {
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: _state.queueTrackIds,
+      position: _state.position,
+      isPlaying: _state.isPlaying,
+      isShuffleEnabled: !_state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Cycles repeat mode through [PlaybackRepeatMode.off],
+  /// [PlaybackRepeatMode.all], and [PlaybackRepeatMode.one].
+  void cycleRepeatMode() {
+    final PlaybackRepeatMode nextMode = switch (_state.repeatMode) {
+      PlaybackRepeatMode.off => PlaybackRepeatMode.all,
+      PlaybackRepeatMode.all => PlaybackRepeatMode.one,
+      PlaybackRepeatMode.one => PlaybackRepeatMode.off,
+    };
+
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: _state.queueTrackIds,
+      position: _state.position,
+      isPlaying: _state.isPlaying,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: nextMode,
+    );
+    notifyListeners();
+  }
+
+  /// Reorders an item inside [upNextTracks] from [oldIndex] to [newIndex].
+  ///
+  /// Both [oldIndex] and [newIndex] are zero-based indices into [upNextTracks],
+  /// matching Flutter's `ReorderableListView.onReorderItem` contract.
+  void reorderUpNext(int oldIndex, int newIndex) {
+    final int currentIndex = currentQueueIndex;
+    if (currentIndex < 0) {
+      return;
+    }
+
+    final int upNextStart = currentIndex + 1;
+    final int upNextCount = _state.queueTrackIds.length - upNextStart;
+
+    if (oldIndex < 0 ||
+        oldIndex >= upNextCount ||
+        newIndex < 0 ||
+        newIndex >= upNextCount ||
+        oldIndex == newIndex) {
+      return;
+    }
+
+    final List<String> updated = List<String>.of(_state.queueTrackIds);
+    final String movedId = updated.removeAt(upNextStart + oldIndex);
+    updated.insert(upNextStart + newIndex, movedId);
+
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: List<String>.unmodifiable(updated),
+      position: _state.position,
+      isPlaying: _state.isPlaying,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Removes the track at [upNextIndex] from [upNextTracks] without deleting
+  /// it from the mock library.
+  void removeUpNextAt(int upNextIndex) {
+    final int currentIndex = currentQueueIndex;
+    if (currentIndex < 0) {
+      return;
+    }
+
+    final int queueIndex = currentIndex + 1 + upNextIndex;
+    if (upNextIndex < 0 || queueIndex >= _state.queueTrackIds.length) {
+      return;
+    }
+
+    final List<String> updated = List<String>.of(_state.queueTrackIds);
+    updated.removeAt(queueIndex);
+
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: List<String>.unmodifiable(updated),
+      position: _state.position,
+      isPlaying: _state.isPlaying,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Removes all tracks scheduled after [currentTrack] from the active queue.
+  void clearUpNext() {
+    final int currentIndex = currentQueueIndex;
+    if (currentIndex < 0 || currentIndex + 1 >= _state.queueTrackIds.length) {
+      return;
+    }
+
+    final List<String> updated = _state.queueTrackIds.sublist(
+      0,
+      currentIndex + 1,
+    );
+
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: List<String>.unmodifiable(updated),
+      position: _state.position,
+      isPlaying: _state.isPlaying,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Returns the [Track] matching [trackId], or `null` if not found.
+  Track? _findTrackById(String trackId) {
+    for (final Track track in _tracks) {
+      if (track.id == trackId) {
+        return track;
+      }
+    }
+
+    return null;
   }
 
   /// Returns the active queue IDs, falling back to all known tracks if empty.

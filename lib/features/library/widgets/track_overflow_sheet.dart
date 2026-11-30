@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_radii.dart';
@@ -106,7 +107,7 @@ Future<void> showPlaylistPickerSheet({
                 child: Row(
                   children: <Widget>[
                     Icon(
-                      Icons.queue_music_rounded,
+                      Ionicons.listOutline,
                       size: 20,
                       color: colors.textPrimary,
                     ),
@@ -205,7 +206,7 @@ class _TrackOverflowContent extends StatelessWidget {
         ),
         const SizedBox(height: MelodicaSpacing.xs),
         _OverflowActionTile(
-          icon: Icons.playlist_play_rounded,
+          icon: Ionicons.playSkipForward,
           label: 'Play Next',
           onTap: () {
             controller.playNext(latestTrack);
@@ -214,7 +215,7 @@ class _TrackOverflowContent extends StatelessWidget {
           },
         ),
         _OverflowActionTile(
-          icon: Icons.queue_music_rounded,
+          icon: Ionicons.listOutline,
           label: 'Add to Queue',
           onTap: () {
             controller.addToQueue(latestTrack);
@@ -223,14 +224,12 @@ class _TrackOverflowContent extends StatelessWidget {
           },
         ),
         _OverflowActionTile(
-          icon: Icons.playlist_add_rounded,
+          icon: Ionicons.addCircleOutline,
           label: 'Add to Playlist',
           onTap: onOpenPlaylistPicker,
         ),
         _OverflowActionTile(
-          icon: latestTrack.isFavorite
-              ? Icons.favorite_rounded
-              : Icons.favorite_border_rounded,
+          icon: latestTrack.isFavorite ? Ionicons.heart : Ionicons.heartOutline,
           label: latestTrack.isFavorite ? 'Unfavorite' : 'Favorite',
           iconColor: latestTrack.isFavorite ? colors.accent : null,
           onTap: () {
@@ -244,7 +243,7 @@ class _TrackOverflowContent extends StatelessWidget {
           },
         ),
         _OverflowActionTile(
-          icon: Icons.delete_outline_rounded,
+          icon: Ionicons.trashOutline,
           label: 'Delete from Device',
           isDestructive: true,
           onTap: onRequestDelete,

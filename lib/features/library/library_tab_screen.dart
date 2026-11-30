@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../app/shell/melodica_shell_scope.dart';
 import '../../app/theme/melodica_colors.dart';
@@ -128,15 +129,15 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
               subtitle: subtitle,
               actions: <Widget>[
                 _HeaderIconPill(
-                  icon: Icons.refresh_rounded,
+                  icon: Ionicons.refresh,
                   semanticLabel: 'Rescan Music/Melodica folder',
                   onTap: () => _handleRescan(tracks.length),
                 ),
                 const SizedBox(width: MelodicaSpacing.xs),
                 _HeaderIconPill(
                   icon: isDarkMode
-                      ? Icons.light_mode_rounded
-                      : Icons.dark_mode_rounded,
+                      ? Ionicons.sunny
+                      : Ionicons.moon,
                   semanticLabel: isDarkMode
                       ? 'Switch to light mode'
                       : 'Switch to dark mode',
@@ -144,7 +145,7 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
                 ),
                 const SizedBox(width: MelodicaSpacing.xs),
                 _HeaderIconPill(
-                  icon: Icons.settings_outlined,
+                  icon: Ionicons.settingsOutline,
                   semanticLabel: 'Open Library settings',
                   onTap: _openSettingsSheet,
                 ),
@@ -512,7 +513,7 @@ class _PreviewStateBanner extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Icon(
-            Icons.visibility_outlined,
+            Ionicons.eyeOutline,
             size: 16,
             color: colors.textSecondary,
           ),

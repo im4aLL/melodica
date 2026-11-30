@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ionicons/ionicons.dart';
 
 import '../../app/shell/melodica_shell_scope.dart';
 import '../../app/theme/melodica_colors.dart';
@@ -82,7 +83,7 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
             },
             decoration: const InputDecoration(
               hintText: 'Search tracks, artists, or albums',
-              prefixIcon: Icon(Icons.search_rounded),
+              prefixIcon: Icon(Ionicons.search),
             ),
           ),
         ),
@@ -91,7 +92,7 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
               ? Padding(
                   padding: EdgeInsets.only(bottom: bottomInset),
                   child: EmptyErrorState(
-                    icon: Icons.search_off_rounded,
+                    icon: Ionicons.searchOutline,
                     title: 'No Matches',
                     message: 'No local tracks match "$_query".',
                     actionLabel: 'Clear Search',
