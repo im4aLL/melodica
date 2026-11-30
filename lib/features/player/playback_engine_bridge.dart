@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 
 import '../../core/models/playback_state.dart';
 import '../../core/models/track.dart';
@@ -37,6 +40,7 @@ class PlaybackEngineBridge {
   StreamSubscription<PlaybackQueueState>? _stateSub;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<AudioPlaybackFailure>? _failureSub;
+  Future<void>? _activeMutation;
   String? _lastRecordedTrackId;
   bool _isDisposed = false;
 
@@ -154,14 +158,16 @@ class PlaybackEngineBridge {
     );
   }
 
-  /// Loads [tracks] into the engine and enables engine-owned shuffle order so
-  /// UI queue order and engine playback order stay identical.
-  void playShuffled(List<Track> tracks) {
+  /// Loads [tracks] into the engine starting at a randomly selected track and
+  /// enables engine-owned shuffle order so UI queue order and engine playback
+  /// order stay identical.
+  void playShuffled(List<Track> tracks, {math.Random? random}) {
     if (tracks.isEmpty) {
       return;
     }
 
-    _guard(() => _startEngineShuffled(tracks));
+    final int initialIndex = (random ?? math.Random()).nextInt(tracks.length);
+    _guard(() => _startEngineShuffled(tracks, initialIndex: initialIndex));
   }
 
   /// Inserts [track] immediately after the currently playing track.
@@ -190,22 +196,117 @@ class PlaybackEngineBridge {
   }
 
   /// Reorders an item in the active queue without interrupting playback.
-  void reorderQueueItem(int oldIndex, int newIndex) {
-    _guard(() => session.reorderQueueItem(oldIndex, newIndex));
+  Future<bool> reorderQueueItem(int oldIndex, int newIndex) {
+    return _enqueueMutation(
+      () => _runGuarded(() => session.reorderQueueItem(oldIndex, newIndex)),
+    );
   }
 
-  /// Removes a single queued item at [queueIndex].
-  void removeQueueItemAt(int queueIndex) {
-    _guard(() => session.removeQueueItemAt(queueIndex));
+  /// Reorders [movedTrackId] to the live queue position of [targetTrackId],
+  /// resolving both indices from [AudioSessionController.currentState] inside
+  /// the serialized mutation chain so overlapping edits stay coherent.
+  Future<bool> reorderQueueTracksById(
+    String movedTrackId,
+    String targetTrackId,
+  ) {
+    return _enqueueMutation(() async {
+      final List<String> liveIds = session.currentState.queueTrackIds;
+      final int oldIndex = liveIds.indexOf(movedTrackId);
+      final int newIndex = liveIds.indexOf(targetTrackId);
+
+      if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex) {
+        return false;
+      }
+
+      return _runGuarded(
+        () => session.reorderQueueItem(oldIndex, newIndex),
+        trackId: movedTrackId,
+      );
+    });
+  }
+
+  /// Removes a single queued item at [queueIndex] and returns `true` when the
+  /// engine command succeeds.
+  Future<bool> removeQueueItemAt(int queueIndex) {
+    return _enqueueMutation(
+      () => _runGuarded(() => session.removeQueueItemAt(queueIndex)),
+    );
+  }
+
+  /// Removes [trackId] from the active queue by resolving its fresh index from
+  /// [AudioSessionController.currentState] inside the serialized mutation
+  /// chain, returning `true` when the engine removal succeeds.
+  Future<bool> removeQueueTrackById(String trackId) {
+    return _enqueueMutation(() async {
+      final int liveIndex = session.currentState.queueTrackIds.indexOf(trackId);
+
+      if (liveIndex < 0) {
+        return false;
+      }
+
+      return _runGuarded(
+        () => session.removeQueueItemAt(liveIndex),
+        trackId: trackId,
+      );
+    });
+  }
+
+  /// Removes every track ID in [trackIds] from the active queue by resolving
+  /// fresh descending indices from [AudioSessionController.currentState]
+  /// inside the serialized mutation chain.
+  Future<bool> removeQueueTracksByIds(Iterable<String> trackIds) {
+    final Set<String> targetIds = trackIds.toSet();
+
+    if (targetIds.isEmpty) {
+      return Future<bool>.value(true);
+    }
+
+    return _enqueueMutation(() async {
+      final List<String> liveIds = session.currentState.queueTrackIds;
+      final List<int> descending = <int>[];
+
+      for (int i = liveIds.length - 1; i >= 0; i--) {
+        if (targetIds.contains(liveIds[i])) {
+          descending.add(i);
+        }
+      }
+
+      if (descending.isEmpty) {
+        return true;
+      }
+
+      return _runGuarded(() => _removeIndicesDescending(descending));
+    });
+  }
+
+  /// Removes multiple queued items at [indices] in descending order so earlier
+  /// indices remain valid during sequential removal.
+  Future<bool> removeQueueIndices(List<int> indices) {
+    if (indices.isEmpty) {
+      return Future<bool>.value(true);
+    }
+
+    final List<int> descending = List<int>.of(indices)
+      ..sort((int a, int b) => b.compareTo(a));
+    return _enqueueMutation(
+      () => _runGuarded(() => _removeIndicesDescending(descending)),
+    );
   }
 
   /// Removes all queued items strictly after [currentQueueIndex].
-  void clearUpNext({required int currentQueueIndex, required int queueLength}) {
+  Future<bool> clearUpNext({
+    required int currentQueueIndex,
+    required int queueLength,
+  }) {
     if (currentQueueIndex < 0 || currentQueueIndex + 1 >= queueLength) {
-      return;
+      return Future<bool>.value(false);
     }
 
-    _guard(() => _removeRangeFromEnd(currentQueueIndex + 1, queueLength));
+    return _enqueueMutation(
+      () => _runGuarded(
+        () => _removeRangeFromEnd(currentQueueIndex + 1, queueLength),
+      ),
+    );
   }
 
   /// Cancels stream subscriptions and closes failure streams owned by this
@@ -218,19 +319,74 @@ class PlaybackEngineBridge {
     unawaited(_failureController.close());
   }
 
+  /// Serializes queue mutations so each operation observes the live queue state
+  /// produced by prior mutations, starting immediately when no prior mutation
+  /// is in flight.
+  Future<bool> _enqueueMutation(Future<bool> Function() action) {
+    final Future<void>? prior = _activeMutation;
+    final Completer<bool> completer = Completer<bool>();
+
+    late final Future<void> current;
+
+    if (prior == null) {
+      current = _runMutation(action, completer);
+    } else {
+      current = prior.then((_) => _runMutation(action, completer));
+    }
+
+    _activeMutation = current;
+    unawaited(
+      current.whenComplete(() {
+        if (identical(_activeMutation, current)) {
+          _activeMutation = null;
+        }
+      }),
+    );
+
+    return completer.future;
+  }
+
+  /// Executes [action] and completes [completer] with its boolean result.
+  Future<void> _runMutation(
+    Future<bool> Function() action,
+    Completer<bool> completer,
+  ) async {
+    if (_isDisposed) {
+      completer.complete(false);
+      return;
+    }
+
+    final bool succeeded = await action();
+    completer.complete(succeeded);
+  }
+
   /// Executes an async engine command and forwards thrown errors to
   /// [playbackFailureStream] instead of leaving unhandled async zone errors.
   void _guard(Future<void> Function() action, {String trackId = ''}) {
-    unawaited(
-      Future<void>.sync(action).catchError((Object error) {
-        _emitFailure(
-          AudioPlaybackFailure(
-            trackId: trackId,
-            message: 'Playback command failed: $error',
-          ),
-        );
-      }),
-    );
+    unawaited(_runGuarded(action, trackId: trackId));
+  }
+
+  /// Awaits an async engine command, returning `true` on success or logging
+  /// details, emitting a concise user-facing [AudioPlaybackFailure], and
+  /// returning `false` on error.
+  Future<bool> _runGuarded(
+    Future<void> Function() action, {
+    String trackId = '',
+  }) async {
+    try {
+      await action();
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('PlaybackEngineBridge command failed ($trackId): $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _emitFailure(
+        AudioPlaybackFailure(
+          trackId: trackId,
+          message: 'Unable to update playback. Please try again.',
+        ),
+      );
+      return false;
+    }
   }
 
   /// Emits [failure] onto [_failureController] while the bridge is active.
@@ -254,9 +410,17 @@ class PlaybackEngineBridge {
     _onStateChanged(incoming);
   }
 
-  /// Loads [tracks], enables engine shuffle, and starts from effective index 0.
-  Future<void> _startEngineShuffled(List<Track> tracks) async {
-    await session.loadQueue(tracks, initialIndex: 0, autoPlay: false);
+  /// Loads [tracks] at [initialIndex], enables engine shuffle, and starts from
+  /// effective index 0 (which `just_audio` anchors to [initialIndex]).
+  Future<void> _startEngineShuffled(
+    List<Track> tracks, {
+    required int initialIndex,
+  }) async {
+    await session.loadQueue(
+      tracks,
+      initialIndex: initialIndex,
+      autoPlay: false,
+    );
     await session.setShuffleEnabled(true);
     await session.skipToQueueIndex(0);
   }
@@ -265,6 +429,13 @@ class PlaybackEngineBridge {
   Future<void> _removeRangeFromEnd(int startIndex, int previousLength) async {
     for (int i = previousLength - 1; i >= startIndex; i--) {
       await session.removeQueueItemAt(i);
+    }
+  }
+
+  /// Removes queue items at each index in [descendingIndices].
+  Future<void> _removeIndicesDescending(List<int> descendingIndices) async {
+    for (final int index in descendingIndices) {
+      await session.removeQueueItemAt(index);
     }
   }
 }

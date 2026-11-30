@@ -29,11 +29,16 @@ abstract interface class AudioSessionController {
   /// Replaces the active playback queue with [queue], positioning at
   /// [initialIndex] and [initialPosition], and starts playback when [autoPlay]
   /// is `true`.
+  ///
+  /// When [preserveShuffleOrder] is `true`, the initial shuffle order matches
+  /// the exact order of [queue] rather than randomizing on load, allowing
+  /// cold-start restoration to reproduce a persisted shuffled queue exactly.
   Future<void> loadQueue(
     List<Track> queue, {
     int initialIndex = 0,
     Duration initialPosition = Duration.zero,
     bool autoPlay = true,
+    bool preserveShuffleOrder = false,
   });
 
   /// Starts or resumes audio playback.
@@ -59,7 +64,12 @@ abstract interface class AudioSessionController {
   Future<void> skipToQueueIndex(int index);
 
   /// Enables or disables shuffle mode on the active queue.
-  Future<void> setShuffleEnabled(bool enabled);
+  ///
+  /// When [reshuffle] is `true` (the default) and [enabled] is `true`, the
+  /// player generates a fresh random shuffle order. Pass `reshuffle: false`
+  /// when restoring a persisted shuffled queue whose order was already loaded
+  /// with `preserveShuffleOrder: true`.
+  Future<void> setShuffleEnabled(bool enabled, {bool reshuffle = true});
 
   /// Updates the repeat mode (`off`, `all`, or `one`) on the active queue.
   Future<void> setRepeatMode(PlaybackRepeatMode repeatMode);

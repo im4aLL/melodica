@@ -932,6 +932,54 @@ void main() {
       await repository.clearPlaybackState();
       expect(await repository.loadPlaybackState(), isNull);
     });
+
+    test('savePosition updates only the active track, position, and '
+        'timestamp while preserving the queue metadata', () async {
+      await repository.savePlaybackState(
+        PersistedPlaybackState(
+          currentTrackId: 'trk_1',
+          queueTrackIds: const <String>['trk_1', 'trk_2', 'trk_3'],
+          position: const Duration(seconds: 15),
+          isShuffleEnabled: true,
+          repeatMode: PlaybackRepeatMode.all,
+          updatedAt: DateTime.fromMillisecondsSinceEpoch(10000),
+        ),
+      );
+
+      final DateTime updatedAt =
+          DateTime.fromMillisecondsSinceEpoch(25000);
+      final bool updated = await repository.savePosition(
+        currentTrackId: 'trk_2',
+        position: const Duration(seconds: 90),
+        updatedAt: updatedAt,
+      );
+
+      expect(updated, isTrue);
+
+      final PersistedPlaybackState? loaded =
+          await repository.loadPlaybackState();
+      expect(loaded, isNotNull);
+      expect(loaded!.currentTrackId, 'trk_2');
+      expect(loaded.position, const Duration(seconds: 90));
+      expect(loaded.updatedAt, updatedAt);
+      expect(loaded.queueTrackIds, const <String>['trk_1', 'trk_2', 'trk_3']);
+      expect(loaded.isShuffleEnabled, isTrue);
+      expect(loaded.repeatMode, PlaybackRepeatMode.all);
+    });
+
+    test('savePosition returns false and creates no row before a full save',
+        () async {
+      expect(await repository.loadPlaybackState(), isNull);
+
+      final bool updated = await repository.savePosition(
+        currentTrackId: 'trk_1',
+        position: const Duration(seconds: 20),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(30000),
+      );
+
+      expect(updated, isFalse);
+      expect(await repository.loadPlaybackState(), isNull);
+    });
   });
 
   group('DownloadRepository & Platform Contracts', () {

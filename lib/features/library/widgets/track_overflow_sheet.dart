@@ -72,7 +72,7 @@ Future<void> showTrackOverflowSheet({
                 return;
               }
 
-              controller.removeTrack(track.id);
+              await controller.removeTrack(track.id);
               showFloatingLibrarySnackBar(
                 messenger,
                 'Removed "${track.title}" from mock library',

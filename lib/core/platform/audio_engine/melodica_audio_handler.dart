@@ -91,11 +91,16 @@ class MelodicaAudioHandler extends BaseAudioHandler
 
   /// Replaces the active gapless playlist with [tracks] starting at
   /// [initialIndex] and [initialPosition].
+  ///
+  /// When [preserveShuffleOrder] is `true`, initializes the player's shuffle
+  /// order using [PreservedInitialShuffleOrder] so restoring a persisted
+  /// shuffled queue preserves the exact saved effective order.
   Future<void> loadTracks(
     List<Track> tracks, {
     int initialIndex = 0,
     Duration initialPosition = Duration.zero,
     bool autoPlay = true,
+    bool preserveShuffleOrder = false,
   }) async {
     final int requestedIndex = tracks.isEmpty
         ? -1
@@ -204,6 +209,9 @@ class MelodicaAudioHandler extends BaseAudioHandler
             ? Duration.zero
             : initialPosition,
         preload: true,
+        shuffleOrder: preserveShuffleOrder
+            ? PreservedInitialShuffleOrder()
+            : null,
       );
     } catch (error) {
       final Track activeTrack = _tracks[targetIndex];
@@ -354,8 +362,17 @@ class MelodicaAudioHandler extends BaseAudioHandler
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
     final bool enabled = shuffleMode != AudioServiceShuffleMode.none;
+    await setShuffleEnabled(enabled, reshuffle: true);
+  }
 
-    if (enabled) {
+  /// Enables or disables shuffle mode on the active playlist.
+  ///
+  /// When [reshuffle] is `true` and [enabled] is `true`, calls
+  /// [AudioPlayerAdapter.shuffle] to randomize the queue. Pass
+  /// `reshuffle: false` when restoring a persisted shuffled queue whose order
+  /// was already preserved via `preserveShuffleOrder: true`.
+  Future<void> setShuffleEnabled(bool enabled, {bool reshuffle = true}) async {
+    if (enabled && reshuffle) {
       await _player.shuffle();
     }
 
@@ -466,7 +483,8 @@ class MelodicaAudioHandler extends BaseAudioHandler
     _syncQueueMetadata();
   }
 
-  /// Removes the queued item at [index], stopping playback if the queue empties.
+  /// Removes the queued item at [index], advancing cleanly to the next track
+  /// if the removed item was active or stopping playback if the queue empties.
   @override
   Future<void> removeQueueItemAt(int index) async {
     final List<int> order = _effectiveOrder();
@@ -476,12 +494,30 @@ class MelodicaAudioHandler extends BaseAudioHandler
     }
 
     final int sourceIndex = order[index];
+    final bool wasActive = sourceIndex == currentQueueIndex;
+    final bool wasPlaying = _player.playing;
+    int? nextSourceIndex;
+
+    if (wasActive && order.length > 1) {
+      final int nextOrderPos = index + 1 < order.length ? index + 1 : 0;
+      final int rawNext = order[nextOrderPos];
+      nextSourceIndex = rawNext > sourceIndex ? rawNext - 1 : rawNext;
+    }
+
     await _player.removeAudioSourceAt(sourceIndex);
     _tracks.removeAt(sourceIndex);
 
     if (_tracks.isEmpty) {
       await stop();
       return;
+    }
+
+    if (wasActive && nextSourceIndex != null) {
+      await _player.seek(Duration.zero, index: nextSourceIndex);
+
+      if (wasPlaying && !_player.playing) {
+        await play();
+      }
     }
 
     _syncQueueMetadata();

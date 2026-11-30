@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -16,6 +17,7 @@ typedef _SetAudioSourcesCall = ({
   int? initialIndex,
   Duration? initialPosition,
   bool preload,
+  ShuffleOrder? shuffleOrder,
 });
 
 /// Captured arguments from a single [AudioPlayerAdapter.seek] call.
@@ -68,6 +70,10 @@ class _FakeAudioPlayerAdapter implements AudioPlayerAdapter {
   /// When non-null, [setAudioSources] throws this error instead of loading.
   Object? setAudioSourcesError;
 
+  /// When `true`, [removeAudioSourceAt] also reports paused playback so queue
+  /// removal resumes exactly like a real player that stops on source removal.
+  bool pauseOnRemove = false;
+
   /// Whether the fake player reports active playback.
   @override
   bool playing = false;
@@ -103,6 +109,10 @@ class _FakeAudioPlayerAdapter implements AudioPlayerAdapter {
   /// Effective index order reported by the fake player while shuffled.
   @override
   List<int>? effectiveIndices;
+
+  /// Number of audio sources supplied to the most recent [setAudioSources]
+  /// call, used to synthesize an effective order for [shuffle].
+  int _sourceCount = 0;
 
   @override
   Stream<PlaybackEvent> get playbackEventStream =>
@@ -166,21 +176,36 @@ class _FakeAudioPlayerAdapter implements AudioPlayerAdapter {
     int? initialIndex,
     Duration? initialPosition,
     bool preload = true,
+    ShuffleOrder? shuffleOrder,
   }) async {
     final _SetAudioSourcesCall call = (
       sourceCount: children.length,
       initialIndex: initialIndex,
       initialPosition: initialPosition,
       preload: preload,
+      shuffleOrder: shuffleOrder,
     );
 
     calls.add('setAudioSources');
     setAudioSourcesCalls.add(call);
+    _sourceCount = children.length;
 
     final Object? error = setAudioSourcesError;
 
     if (error != null) {
       throw error;
+    }
+
+    final ShuffleOrder? order = shuffleOrder;
+
+    if (order != null) {
+      // Mirrors `AudioPlayer.setAudioSources(preload: true)` in just_audio
+      // 0.10.6, which initializes the playlist shuffle order and then
+      // unconditionally shuffles it inside `AudioPlayer._load`.
+      order.clear();
+      order.insert(0, children.length);
+      order.shuffle(initialIndex: initialIndex ?? 0);
+      effectiveIndices = List<int>.of(order.indices);
     }
 
     currentIndex = children.isEmpty ? null : (initialIndex ?? 0);
@@ -233,11 +258,17 @@ class _FakeAudioPlayerAdapter implements AudioPlayerAdapter {
     shuffleModeEnabled = enabled;
   }
 
-  /// Records a shuffle re-randomization request.
+  /// Records the shuffle re-randomization request and produces an observably
+  /// different effective order by reversing the current order (or the identity
+  /// order sized from the last load).
   @override
   Future<void> shuffle() async {
     calls.add('shuffle');
     shuffleCallCount++;
+    final List<int> current =
+        effectiveIndices ??
+        List<int>.generate(_sourceCount, (int index) => index);
+    effectiveIndices = current.reversed.toList(growable: false);
   }
 
   @override
@@ -272,6 +303,10 @@ class _FakeAudioPlayerAdapter implements AudioPlayerAdapter {
   Future<void> removeAudioSourceAt(int index) async {
     calls.add('removeAudioSourceAt:$index');
     removedIndices.add(index);
+
+    if (pauseOnRemove) {
+      playing = false;
+    }
   }
 
   /// Records disposal and releases the broadcast stream controllers.
@@ -582,6 +617,150 @@ void main() {
 
       expect(queueIndex, 1);
       expect(handler.queue.value[queueIndex!].id, handler.mediaItem.value!.id);
+    });
+  });
+
+  group('preserved shuffle order', () {
+    test('PreservedInitialShuffleOrder keeps identity through the load-time '
+        'shuffle and delegates later shuffles', () {
+      final PreservedInitialShuffleOrder order = PreservedInitialShuffleOrder(
+        random: math.Random(7),
+      );
+
+      order.clear();
+      order.insert(0, 4);
+
+      expect(order.indices, <int>[0, 1, 2, 3]);
+
+      order.shuffle(initialIndex: 2);
+
+      expect(order.indices, <int>[0, 1, 2, 3]);
+
+      order.shuffle(initialIndex: 2);
+
+      expect(order.indices.first, 2);
+      expect(order.indices, isNot(<int>[0, 1, 2, 3]));
+      expect(order.indices.toSet(), <int>{0, 1, 2, 3});
+    });
+
+    test('PreservedInitialShuffleOrder delegates later inserts and re-arms '
+        'preservation after clear', () {
+      final PreservedInitialShuffleOrder order = PreservedInitialShuffleOrder(
+        random: math.Random(7),
+      );
+
+      order.insert(0, 3);
+      expect(order.indices, <int>[0, 1, 2]);
+
+      order.insert(1, 2);
+
+      expect(order.indices, hasLength(5));
+      expect(order.indices.toSet(), <int>{0, 1, 2, 3, 4});
+
+      order.clear();
+      order.insert(0, 2);
+
+      expect(order.indices, <int>[0, 1]);
+
+      order.shuffle(initialIndex: 1);
+
+      expect(order.indices, <int>[0, 1]);
+    });
+
+    test('loadTracks passes a PreservedInitialShuffleOrder only when '
+        'preserving', () async {
+      await handler.loadTracks(tracks, autoPlay: false);
+
+      expect(player.setAudioSourcesCalls.single.shuffleOrder, isNull);
+
+      await handler.loadTracks(
+        tracks,
+        initialIndex: 1,
+        autoPlay: false,
+        preserveShuffleOrder: true,
+      );
+
+      expect(
+        player.setAudioSourcesCalls.last.shuffleOrder,
+        isA<PreservedInitialShuffleOrder>(),
+      );
+    });
+
+    test('loadTracks with preserveShuffleOrder keeps the loaded order across '
+        'a no-reshuffle toggle and reshuffles only on request', () async {
+      await handler.loadTracks(
+        tracks,
+        initialIndex: 1,
+        preserveShuffleOrder: true,
+        autoPlay: false,
+      );
+
+      final ShuffleOrder captured =
+          player.setAudioSourcesCalls.single.shuffleOrder!;
+
+      expect(captured.indices, <int>[0, 1, 2]);
+      expect(player.effectiveIndices, <int>[0, 1, 2]);
+      expect(
+        handler.queue.value.map((MediaItem item) => item.id).toList(),
+        <String>['t1', 't2', 't3'],
+      );
+
+      await handler.setShuffleEnabled(true, reshuffle: false);
+
+      expect(captured.indices, <int>[0, 1, 2]);
+      expect(player.effectiveIndices, <int>[0, 1, 2]);
+      expect(player.shuffleCallCount, 0);
+      expect(handler.mediaItem.value?.id, 't2');
+      expect(
+        handler.queue.value.map((MediaItem item) => item.id).toList(),
+        <String>['t1', 't2', 't3'],
+      );
+
+      await handler.setShuffleEnabled(true);
+
+      expect(player.shuffleCallCount, 1);
+      expect(player.effectiveIndices, isNot(<int>[0, 1, 2]));
+
+      final List<String> expectedOrder = player.effectiveIndices!
+          .map((int index) => tracks[index].id)
+          .toList(growable: false);
+
+      expect(
+        handler.queue.value.map((MediaItem item) => item.id).toList(),
+        expectedOrder,
+      );
+      expect(handler.currentQueueState.queueTrackIds, expectedOrder);
+      expect(handler.mediaItem.value?.id, 't2');
+    });
+
+    test('setShuffleEnabled without reshuffle keeps the exact effective order '
+        'and active item', () async {
+      await handler.loadTracks(tracks, initialIndex: 1, autoPlay: false);
+      player.effectiveIndices = <int>[2, 0, 1];
+
+      await handler.setShuffleEnabled(true, reshuffle: false);
+
+      expect(player.shuffleCallCount, 0);
+      expect(player.shuffleModeEnabled, isTrue);
+      expect(
+        handler.queue.value.map((MediaItem item) => item.id).toList(),
+        <String>['t3', 't1', 't2'],
+      );
+      expect(
+        handler.currentQueueState.queueTrackIds,
+        <String>['t3', 't1', 't2'],
+      );
+      expect(handler.mediaItem.value?.id, 't2');
+      expect(handler.playbackState.value.queueIndex, 2);
+    });
+
+    test('normal shuffle still reshuffles the player', () async {
+      await handler.loadTracks(tracks, autoPlay: false);
+
+      await handler.setShuffleEnabled(true);
+
+      expect(player.shuffleCallCount, 1);
+      expect(player.shuffleModeEnabled, isTrue);
     });
   });
 
@@ -1154,6 +1333,164 @@ void main() {
       await _flush();
 
       expect(positions, <Duration>[const Duration(seconds: 5)]);
+    });
+  });
+
+  group('removeQueueItemAt on the active item', () {
+    test(
+      'removing the active middle item advances to the next track at 0:00 '
+      'and syncs the media item',
+      () async {
+        await handler.loadTracks(tracks, initialIndex: 1);
+        await _flush();
+
+        expect(player.playing, isTrue);
+        expect(handler.mediaItem.value?.id, 't2');
+
+        await handler.removeQueueItemAt(1);
+
+        expect(player.removedIndices, <int>[1]);
+        expect(player.seeks, <_SeekCall>[
+          (position: Duration.zero, index: 1),
+        ]);
+        expect(
+          handler.loadedTracks.map((Track track) => track.id).toList(),
+          <String>['t1', 't3'],
+        );
+        expect(
+          handler.queue.value.map((MediaItem item) => item.id).toList(),
+          <String>['t1', 't3'],
+        );
+        expect(handler.mediaItem.value?.id, 't3');
+        expect(player.currentIndex, 1);
+        expect(player.playing, isTrue);
+        expect(
+          player.calls.where((String call) => call == 'play').length,
+          1,
+        );
+        expect(handler.playbackState.value.playing, isTrue);
+      },
+    );
+
+    test('removing the active last item wraps to the first track', () async {
+      await handler.loadTracks(tracks, initialIndex: 2, autoPlay: false);
+
+      await handler.removeQueueItemAt(2);
+
+      expect(player.removedIndices, <int>[2]);
+      expect(player.seeks, <_SeekCall>[
+        (position: Duration.zero, index: 0),
+      ]);
+      expect(
+        handler.loadedTracks.map((Track track) => track.id).toList(),
+        <String>['t1', 't2'],
+      );
+      expect(
+        handler.queue.value.map((MediaItem item) => item.id).toList(),
+        <String>['t1', 't2'],
+      );
+      expect(handler.mediaItem.value?.id, 't1');
+      expect(player.currentIndex, 0);
+      expect(player.calls, isNot(contains('play')));
+    });
+
+    test(
+      'removing the active item while paused seeks without starting playback',
+      () async {
+        await handler.loadTracks(tracks, initialIndex: 1, autoPlay: false);
+
+        await handler.removeQueueItemAt(1);
+
+        expect(player.seeks, <_SeekCall>[
+          (position: Duration.zero, index: 1),
+        ]);
+        expect(player.calls, isNot(contains('play')));
+        expect(player.currentIndex, 1);
+        expect(handler.mediaItem.value?.id, 't3');
+        expect(handler.playbackState.value.playing, isFalse);
+      },
+    );
+
+    test(
+      'resumes playback after removal when the engine paused during the '
+      'removal',
+      () async {
+        await handler.loadTracks(tracks, initialIndex: 1);
+        player.pauseOnRemove = true;
+
+        await handler.removeQueueItemAt(1);
+
+        expect(player.seeks, <_SeekCall>[
+          (position: Duration.zero, index: 1),
+        ]);
+        expect(
+          player.calls.where((String call) => call == 'play').length,
+          2,
+        );
+        expect(player.playing, isTrue);
+        expect(session.activeHistory, <bool>[true, true]);
+      },
+    );
+
+    test('removing a non-active item does not seek', () async {
+      await handler.loadTracks(tracks, autoPlay: false);
+
+      await handler.removeQueueItemAt(2);
+
+      expect(player.removedIndices, <int>[2]);
+      expect(player.seeks, isEmpty);
+      expect(
+        handler.loadedTracks.map((Track track) => track.id).toList(),
+        <String>['t1', 't2'],
+      );
+      expect(
+        handler.queue.value.map((MediaItem item) => item.id).toList(),
+        <String>['t1', 't2'],
+      );
+      expect(handler.mediaItem.value?.id, 't1');
+    });
+
+    test(
+      'removing the active item advances along the shuffled effective order',
+      () async {
+        final List<Track> four = <Track>[...tracks, extraTrack];
+
+        await handler.loadTracks(four, autoPlay: false);
+        player.effectiveIndices = <int>[2, 0, 3, 1];
+        player.shuffleModeEnabled = true;
+
+        // Effective order is [t3, t1, t4, t2]; the active track t1 sits at
+        // effective index 1, so removing it must advance to t4.
+        await handler.removeQueueItemAt(1);
+
+        expect(player.removedIndices, <int>[0]);
+        expect(player.seeks, <_SeekCall>[
+          (position: Duration.zero, index: 2),
+        ]);
+        expect(
+          handler.loadedTracks.map((Track track) => track.id).toList(),
+          <String>['t2', 't3', 't4'],
+        );
+        expect(handler.mediaItem.value?.id, 't4');
+        expect(player.currentIndex, 2);
+      },
+    );
+
+    test('removing the only queued item stops playback cleanly', () async {
+      await handler.loadTracks(<Track>[_buildTrack('t1')]);
+
+      await handler.removeQueueItemAt(0);
+
+      expect(player.removedIndices, <int>[0]);
+      expect(player.seeks, isEmpty);
+      expect(player.calls, contains('stop'));
+      expect(handler.loadedTracks, isEmpty);
+      expect(handler.queue.value, isEmpty);
+      expect(handler.mediaItem.value, isNull);
+      expect(
+        handler.playbackState.value.processingState,
+        AudioProcessingState.idle,
+      );
     });
   });
 }

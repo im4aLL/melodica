@@ -114,6 +114,14 @@ class _MelodicaShellState extends State<MelodicaShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.libraryController?.refreshPermissionOnResume();
+      return;
+    }
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(widget.controller.persistPlaybackStateNow());
     }
   }
 

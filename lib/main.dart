@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'app/melodica_app.dart';
 import 'core/artwork/artwork_cache_service.dart';
 import 'core/database/melodica_database.dart';
+import 'core/database/playback_state_repository.dart';
 import 'core/database/playlist_repository.dart';
 import 'core/database/track_repository.dart';
 import 'core/platform/audio_engine/just_audio_session_controller.dart';
@@ -25,6 +26,8 @@ Future<void> main() async {
   final MelodicaDatabase database = MelodicaDatabase();
   final TrackRepository trackRepository = TrackRepository(database);
   final PlaylistRepository playlistRepository = PlaylistRepository(database);
+  final PlaybackStateRepository playbackStateRepository =
+      PlaybackStateRepository(database);
   final AndroidMediaStorageGateway mediaStorageGateway =
       AndroidMediaStorageGateway();
   final AndroidMetadataService metadataService = AndroidMetadataService();
@@ -46,6 +49,7 @@ Future<void> main() async {
 
   final MockPlaybackController playbackController = MockPlaybackController.live(
     trackRepository: trackRepository,
+    playbackStateRepository: playbackStateRepository,
     audioSessionController: audioSessionController,
   );
   final LibraryController libraryController = LibraryController(

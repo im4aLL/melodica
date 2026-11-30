@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -8,11 +9,13 @@ import 'package:melodica/core/models/playback_state.dart';
 import 'package:melodica/core/models/track.dart';
 import 'package:melodica/core/platform/audio_engine/audio_engine_models.dart';
 import 'package:melodica/core/platform/audio_engine/audio_focus_manager.dart';
-import 'package:melodica/core/platform/audio_engine/audio_session_controller.dart';
 import 'package:melodica/core/platform/audio_engine/audio_source_resolver.dart';
 import 'package:melodica/core/platform/audio_engine/just_audio_session_controller.dart';
 import 'package:melodica/features/player/mock_playback_controller.dart';
 import 'package:melodica/features/player/playback_engine_bridge.dart';
+
+import 'support/fake_audio_session_controller.dart';
+import 'support/playback_async_helpers.dart';
 
 /// In-memory [AudioSessionAdapter] for deterministic audio focus unit tests.
 class _FakeAudioSessionAdapter implements AudioSessionAdapter {
@@ -54,287 +57,6 @@ class _FakeAudioSessionAdapter implements AudioSessionAdapter {
     await interruptionController.close();
     await becomingNoisyController.close();
     await devicesChangedController.close();
-  }
-}
-
-/// In-memory [AudioSessionController] implementing Melodica's 3-second
-/// previous-track rule and live state/position/failure streams for tests.
-class _FakeAudioSessionController implements AudioSessionController {
-  final StreamController<PlaybackQueueState> _stateController =
-      StreamController<PlaybackQueueState>.broadcast();
-  final StreamController<Duration> _positionController =
-      StreamController<Duration>.broadcast();
-  final StreamController<AudioPlaybackFailure> _failureController =
-      StreamController<AudioPlaybackFailure>.broadcast();
-
-  final List<String> calls = <String>[];
-  List<Track> loadedQueue = <Track>[];
-  int currentIndex = -1;
-
-  /// When non-null, [play] throws this error instead of reporting playback.
-  Object? playError;
-
-  PlaybackQueueState _state = const PlaybackQueueState(
-    currentTrackId: null,
-    queueTrackIds: <String>[],
-    position: Duration.zero,
-    isPlaying: false,
-    isShuffleEnabled: false,
-    repeatMode: PlaybackRepeatMode.off,
-  );
-
-  @override
-  PlaybackQueueState get currentState => _state;
-
-  @override
-  Stream<PlaybackQueueState> get stateStream => _stateController.stream;
-
-  @override
-  Stream<Duration> get positionStream => _positionController.stream;
-
-  @override
-  Stream<AudioPlaybackFailure> get playbackFailureStream =>
-      _failureController.stream;
-
-  /// Emits a live playback position update onto [positionStream].
-  void emitPosition(Duration position) {
-    _state = PlaybackQueueState(
-      currentTrackId: _state.currentTrackId,
-      queueTrackIds: _state.queueTrackIds,
-      position: position,
-      isPlaying: _state.isPlaying,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _positionController.add(position);
-  }
-
-  /// Emits a simulated external engine state change (for example from a
-  /// headset button or gapless auto-advance).
-  void emitExternalState(PlaybackQueueState nextState) {
-    _state = nextState;
-    _stateController.add(_state);
-  }
-
-  /// Emits a simulated track playback error.
-  void emitFailure(AudioPlaybackFailure failure) {
-    _failureController.add(failure);
-  }
-
-  @override
-  Future<void> initialize({MediaBrowseCatalogDelegate? browseDelegate}) async {
-    calls.add('initialize');
-  }
-
-  @override
-  Future<void> loadQueue(
-    List<Track> queue, {
-    int initialIndex = 0,
-    Duration initialPosition = Duration.zero,
-    bool autoPlay = true,
-  }) async {
-    calls.add('loadQueue:${queue.length}:$initialIndex:$autoPlay');
-    loadedQueue = List<Track>.of(queue);
-    currentIndex = queue.isEmpty ? -1 : initialIndex.clamp(0, queue.length - 1);
-    _state = PlaybackQueueState(
-      currentTrackId: currentIndex >= 0 ? loadedQueue[currentIndex].id : null,
-      queueTrackIds: loadedQueue.map((Track t) => t.id).toList(growable: false),
-      position: initialPosition,
-      isPlaying: autoPlay && currentIndex >= 0,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> play() async {
-    calls.add('play');
-
-    final Object? error = playError;
-
-    if (error != null) {
-      throw error;
-    }
-
-    _state = PlaybackQueueState(
-      currentTrackId: _state.currentTrackId,
-      queueTrackIds: _state.queueTrackIds,
-      position: _state.position,
-      isPlaying: true,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> pause() async {
-    calls.add('pause');
-    _state = PlaybackQueueState(
-      currentTrackId: _state.currentTrackId,
-      queueTrackIds: _state.queueTrackIds,
-      position: _state.position,
-      isPlaying: false,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> stop() async {
-    calls.add('stop');
-    loadedQueue = <Track>[];
-    currentIndex = -1;
-    _state = PlaybackQueueState(
-      currentTrackId: null,
-      queueTrackIds: const <String>[],
-      position: Duration.zero,
-      isPlaying: false,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> seekTo(Duration position) async {
-    calls.add('seekTo:${position.inSeconds}');
-    emitPosition(position);
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> skipToNext() async {
-    calls.add('skipToNext');
-    if (loadedQueue.isEmpty) {
-      return;
-    }
-
-    currentIndex = (currentIndex + 1) % loadedQueue.length;
-    _state = PlaybackQueueState(
-      currentTrackId: loadedQueue[currentIndex].id,
-      queueTrackIds: _state.queueTrackIds,
-      position: Duration.zero,
-      isPlaying: true,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> skipToPrevious() async {
-    calls.add('skipToPrevious');
-    if (loadedQueue.isEmpty) {
-      return;
-    }
-
-    if (_state.position > const Duration(seconds: 3)) {
-      _state = PlaybackQueueState(
-        currentTrackId: _state.currentTrackId,
-        queueTrackIds: _state.queueTrackIds,
-        position: Duration.zero,
-        isPlaying: _state.isPlaying,
-        isShuffleEnabled: _state.isShuffleEnabled,
-        repeatMode: _state.repeatMode,
-      );
-      _stateController.add(_state);
-      return;
-    }
-
-    currentIndex = currentIndex <= 0
-        ? loadedQueue.length - 1
-        : currentIndex - 1;
-    _state = PlaybackQueueState(
-      currentTrackId: loadedQueue[currentIndex].id,
-      queueTrackIds: _state.queueTrackIds,
-      position: Duration.zero,
-      isPlaying: true,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> skipToQueueIndex(int index) async {
-    calls.add('skipToQueueIndex:$index');
-    if (index < 0 || index >= loadedQueue.length) {
-      return;
-    }
-
-    currentIndex = index;
-    _state = PlaybackQueueState(
-      currentTrackId: loadedQueue[currentIndex].id,
-      queueTrackIds: _state.queueTrackIds,
-      position: Duration.zero,
-      isPlaying: true,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> setShuffleEnabled(bool enabled) async {
-    calls.add('setShuffleEnabled:$enabled');
-    _state = PlaybackQueueState(
-      currentTrackId: _state.currentTrackId,
-      queueTrackIds: _state.queueTrackIds,
-      position: _state.position,
-      isPlaying: _state.isPlaying,
-      isShuffleEnabled: enabled,
-      repeatMode: _state.repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> setRepeatMode(PlaybackRepeatMode repeatMode) async {
-    calls.add('setRepeatMode:${repeatMode.name}');
-    _state = PlaybackQueueState(
-      currentTrackId: _state.currentTrackId,
-      queueTrackIds: _state.queueTrackIds,
-      position: _state.position,
-      isPlaying: _state.isPlaying,
-      isShuffleEnabled: _state.isShuffleEnabled,
-      repeatMode: repeatMode,
-    );
-    _stateController.add(_state);
-  }
-
-  @override
-  Future<void> playNext(Track track) async {
-    calls.add('playNext:${track.id}');
-  }
-
-  @override
-  Future<void> addToQueue(Track track) async {
-    calls.add('addToQueue:${track.id}');
-  }
-
-  @override
-  Future<void> reorderQueueItem(int oldIndex, int newIndex) async {
-    calls.add('reorderQueueItem:$oldIndex:$newIndex');
-  }
-
-  @override
-  Future<void> removeQueueItemAt(int index) async {
-    calls.add('removeQueueItemAt:$index');
-  }
-
-  @override
-  Future<void> notifyBrowseChildrenChanged(String parentNodeId) async {
-    calls.add('notifyBrowseChildrenChanged:$parentNodeId');
-  }
-
-  @override
-  Future<void> dispose() async {
-    await _stateController.close();
-    await _positionController.close();
-    await _failureController.close();
   }
 }
 
@@ -778,12 +500,12 @@ void main() {
   });
 
   group('MockPlaybackController + AudioSessionController bridge', () {
-    late _FakeAudioSessionController audioSession;
+    late FakeAudioSessionController audioSession;
     late List<Track> tracks;
     late MockPlaybackController controller;
 
     setUp(() {
-      audioSession = _FakeAudioSessionController();
+      audioSession = FakeAudioSessionController();
       tracks = <Track>[
         _buildTrack(
           id: 't1',
@@ -826,7 +548,13 @@ void main() {
         controller.playTrack(tracks[1], queue: tracks);
         await Future<void>.delayed(Duration.zero);
 
-        expect(audioSession.calls, contains('loadQueue:3:1:true'));
+        expect(audioSession.loadQueueCount, 1);
+        expect(audioSession.lastLoadInitialIndex, 1);
+        expect(audioSession.lastLoadAutoPlay, isTrue);
+        expect(
+          audioSession.queueTrackIds,
+          <String>['t1', 't2', 't3'],
+        );
         expect(controller.currentTrack?.id, 't2');
 
         controller.playTrack(tracks[2]);
@@ -867,19 +595,23 @@ void main() {
       'forwards transport, shuffle, repeat, and queue mutations to engine',
       () async {
         controller.playTrack(tracks[0], queue: tracks);
-        await Future<void>.delayed(Duration.zero);
+        await settlePlaybackAsync();
 
+        // Reorder and remove before enabling shuffle so queue indices stay in
+        // playlist space and unambiguous.
+        controller.reorderUpNext(0, 1);
+        await settlePlaybackAsync();
+        controller.removeUpNextAt(0);
+        await settlePlaybackAsync();
         controller.togglePlayPause();
         controller.seekTo(const Duration(seconds: 45));
         controller.toggleShuffle();
         controller.cycleRepeatMode();
-        controller.reorderUpNext(0, 1);
-        controller.removeUpNextAt(0);
         controller.stopPlayback();
-        await Future<void>.delayed(Duration.zero);
+        await settlePlaybackAsync();
 
         expect(audioSession.calls, contains('pause'));
-        expect(audioSession.calls, contains('seekTo:45'));
+        expect(audioSession.calls, contains('seekTo:45000'));
         expect(audioSession.calls, contains('setShuffleEnabled:true'));
         expect(audioSession.calls, contains('setRepeatMode:all'));
         expect(audioSession.calls, contains('reorderQueueItem:1:2'));
@@ -894,7 +626,7 @@ void main() {
         controller.playTrack(tracks[0], queue: tracks);
         await Future<void>.delayed(Duration.zero);
 
-        audioSession.emitExternalState(
+        audioSession.emitState(
           const PlaybackQueueState(
             currentTrackId: 't2',
             queueTrackIds: <String>['t1', 't2', 't3'],
@@ -1044,7 +776,7 @@ void main() {
   });
 
   group('PlaybackEngineBridge', () {
-    late _FakeAudioSessionController session;
+    late FakeAudioSessionController session;
     late PlaybackEngineBridge bridge;
     late List<PlaybackQueueState> states;
     late List<Duration> positions;
@@ -1052,7 +784,7 @@ void main() {
     late List<Track> tracks;
 
     setUp(() {
-      session = _FakeAudioSessionController();
+      session = FakeAudioSessionController();
       states = <PlaybackQueueState>[];
       positions = <Duration>[];
       started = <String>[];
@@ -1074,19 +806,24 @@ void main() {
       await session.dispose();
     });
 
-    test('playShuffled loads, enables shuffle, then starts at effective '
-        'index zero', () async {
-      bridge.playShuffled(tracks);
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
+    test('playShuffled loads at a random index, enables shuffle, then starts '
+        'at effective index zero', () async {
+      final int expectedInitialIndex = math.Random(42).nextInt(tracks.length);
+      final String expectedTrackId = tracks[expectedInitialIndex].id;
 
+      bridge.playShuffled(tracks, random: math.Random(42));
+      await settlePlaybackAsync();
+
+      expect(session.lastLoadInitialIndex, expectedInitialIndex);
+      expect(session.lastLoadAutoPlay, isFalse);
       expect(session.calls, <String>[
-        'loadQueue:3:0:false',
+        'loadQueue:t1,t2,t3:$expectedInitialIndex:false',
         'setShuffleEnabled:true',
         'skipToQueueIndex:0',
       ]);
-      expect(states.last.currentTrackId, 't1');
-      expect(started, <String>['t1']);
+      expect(session.activeTrack?.id, expectedTrackId);
+      expect(states.last.currentTrackId, expectedTrackId);
+      expect(started, <String>[expectedTrackId]);
 
       session.emitPosition(const Duration(seconds: 7));
       await Future<void>.delayed(Duration.zero);
@@ -1138,8 +875,10 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(failures.single.trackId, 't1');
-      expect(failures.single.message, contains('Playback command failed'));
-      expect(failures.single.message, contains('engine offline'));
+      expect(
+        failures.single.message,
+        'Unable to update playback. Please try again.',
+      );
 
       await sub.cancel();
     });

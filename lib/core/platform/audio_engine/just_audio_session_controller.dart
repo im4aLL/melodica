@@ -146,6 +146,7 @@ class JustAudioSessionController implements AudioSessionController {
     int initialIndex = 0,
     Duration initialPosition = Duration.zero,
     bool autoPlay = true,
+    bool preserveShuffleOrder = false,
   }) async {
     final MelodicaAudioHandler? handler = await _ensureHandler();
 
@@ -158,6 +159,7 @@ class JustAudioSessionController implements AudioSessionController {
       initialIndex: initialIndex,
       initialPosition: initialPosition,
       autoPlay: autoPlay,
+      preserveShuffleOrder: preserveShuffleOrder,
     );
     _syncStateFromHandler();
   }
@@ -247,16 +249,14 @@ class JustAudioSessionController implements AudioSessionController {
   }
 
   @override
-  Future<void> setShuffleEnabled(bool enabled) async {
+  Future<void> setShuffleEnabled(bool enabled, {bool reshuffle = true}) async {
     final MelodicaAudioHandler? handler = await _ensureHandler();
 
     if (handler == null) {
       return;
     }
 
-    await handler.setShuffleMode(
-      enabled ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none,
-    );
+    await handler.setShuffleEnabled(enabled, reshuffle: reshuffle);
     _syncStateFromHandler();
   }
 

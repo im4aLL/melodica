@@ -10,7 +10,6 @@ import 'package:melodica/core/database/track_repository.dart';
 import 'package:melodica/core/models/playback_state.dart';
 import 'package:melodica/core/models/playlist.dart';
 import 'package:melodica/core/models/track.dart';
-import 'package:melodica/core/platform/media_storage/media_storage_gateway.dart';
 import 'package:melodica/core/platform/media_storage/media_storage_models.dart';
 import 'package:melodica/core/platform/metadata/metadata_models.dart';
 import 'package:melodica/core/platform/metadata/metadata_service.dart';
@@ -19,92 +18,11 @@ import 'package:melodica/features/library/library_sync_service.dart';
 import 'package:melodica/features/player/mock_playback_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-class _FakeMediaStorageGateway implements MediaStorageGateway {
-  _FakeMediaStorageGateway({
-    this.permissionStatus = MediaPermissionStatus.granted,
-    this.requestResult = MediaPermissionStatus.granted,
-    List<ScannedAudioFile>? files,
-  }) : files = List<ScannedAudioFile>.of(files ?? const <ScannedAudioFile>[]);
-
-  MediaPermissionStatus permissionStatus;
-  MediaPermissionStatus requestResult;
-  final List<ScannedAudioFile> files;
-
-  int scanCalls = 0;
-  int requestCalls = 0;
-  int openSettingsCalls = 0;
-  bool deleteResult = true;
-  bool throwOnScan = false;
-  Completer<void>? scanGate;
-  Completer<void>? permissionCheckGate;
-  final List<int?> deletedMediaStoreIds = <int?>[];
-
-  @override
-  String get watchedDirectoryLabel => 'Music/Melodica/';
-
-  @override
-  Future<MediaPermissionStatus> checkPermissionStatus() async {
-    if (permissionCheckGate != null) {
-      await permissionCheckGate!.future;
-    }
-    return permissionStatus;
-  }
-
-  @override
-  Future<MediaPermissionStatus> requestPermission() async {
-    requestCalls++;
-    permissionStatus = requestResult;
-    return permissionStatus;
-  }
-
-  @override
-  Future<bool> openAppPermissionSettings() async {
-    openSettingsCalls++;
-    return true;
-  }
-
-  @override
-  Future<List<ScannedAudioFile>> scanWatchedFolder() async {
-    scanCalls++;
-    if (scanGate != null) {
-      await scanGate!.future;
-    }
-    if (throwOnScan) {
-      throw StateError('MediaStore query failed');
-    }
-    return List<ScannedAudioFile>.unmodifiable(files);
-  }
-
-  @override
-  Future<CommittedAudioFile> commitStagedFile({
-    required String stagingFilePath,
-    required String desiredFileName,
-    String? mimeType,
-  }) {
-    throw UnimplementedError();
-  }
-
-  @override
-  Future<bool> deleteFile({
-    int? mediaStoreId,
-    String? contentUri,
-    String? filePath,
-  }) async {
-    deletedMediaStoreIds.add(mediaStoreId);
-
-    if (!deleteResult) {
-      return false;
-    }
-
-    files.removeWhere(
-      (ScannedAudioFile f) =>
-          (mediaStoreId != null && f.mediaStoreId == mediaStoreId) ||
-          (contentUri != null && f.contentUri == contentUri) ||
-          (filePath != null && f.filePath == filePath),
-    );
-    return true;
-  }
-}
+import 'support/fake_audio_session_controller.dart';
+import 'support/fake_media_storage_gateway.dart';
+import 'support/playback_async_helpers.dart';
+import 'support/playback_test_fixtures.dart';
+import 'support/recording_playback_state_repository.dart';
 
 class _FakeMetadataService implements MetadataService {
   _FakeMetadataService(this.byUri);
@@ -153,6 +71,8 @@ Future<({
   );
 }
 
+/// Builds a scanned MediaStore file fixture for the given [id] and
+/// [fileName].
 ScannedAudioFile _scannedFile({
   required int id,
   required String fileName,
@@ -184,7 +104,7 @@ void main() {
         }) storage = await _openInMemoryDb();
         addTearDown(storage.db.close);
 
-        final _FakeMediaStorageGateway gateway = _FakeMediaStorageGateway(
+        final FakeMediaStorageGateway gateway = FakeMediaStorageGateway(
           files: <ScannedAudioFile>[
             _scannedFile(id: 1, fileName: 'northern_echoes.mp3', size: 1000),
             _scannedFile(id: 2, fileName: 'loose_single.flac', size: 2000),
@@ -292,7 +212,7 @@ void main() {
         }) storage = await _openInMemoryDb();
         addTearDown(storage.db.close);
 
-        final _FakeMediaStorageGateway gateway = _FakeMediaStorageGateway(
+        final FakeMediaStorageGateway gateway = FakeMediaStorageGateway(
           files: <ScannedAudioFile>[
             _scannedFile(id: 10, fileName: 'delete_me.mp3'),
           ],
@@ -330,7 +250,7 @@ void main() {
 
   group('Permission, Sync & Deletion UI Integration', () {
     Future<({
-      _FakeMediaStorageGateway gateway,
+      FakeMediaStorageGateway gateway,
       MockPlaybackController playbackController,
       LibraryController libraryController,
       MelodicaDatabase db,
@@ -344,7 +264,7 @@ void main() {
         TrackRepository tracks,
         PlaylistRepository playlists,
       }) storage = await _openInMemoryDb(useNoIsolate: true);
-      final _FakeMediaStorageGateway gateway = _FakeMediaStorageGateway(
+      final FakeMediaStorageGateway gateway = FakeMediaStorageGateway(
         permissionStatus: initialStatus,
         requestResult: requestResult,
         files: files,
@@ -557,7 +477,7 @@ void main() {
         }) storage = await _openInMemoryDb();
         addTearDown(storage.db.close);
 
-        final _FakeMediaStorageGateway gateway = _FakeMediaStorageGateway(
+        final FakeMediaStorageGateway gateway = FakeMediaStorageGateway(
           files: <ScannedAudioFile>[
             ScannedAudioFile(
               mediaStoreId: 100,
@@ -710,5 +630,187 @@ void main() {
         expect(find.text('Could not scan Music/Melodica/'), findsOneWidget);
       },
     );
+  });
+
+  group('cold start restore wiring', () {
+    Future<({
+      FakeMediaStorageGateway gateway,
+      FakeAudioSessionController session,
+      RecordingPlaybackStateRepository playbackRepository,
+      MockPlaybackController playbackController,
+      LibraryController libraryController,
+      MelodicaDatabase db,
+    })>
+    createEngineBackedControllers({
+      required MediaPermissionStatus initialStatus,
+      List<ScannedAudioFile>? files,
+      List<Track> preloadedTracks = const <Track>[],
+      PersistedPlaybackState? stored,
+      Object? permissionCheckError,
+      bool throwOnScan = false,
+    }) async {
+      final ({
+        MelodicaDatabase db,
+        TrackRepository tracks,
+        PlaylistRepository playlists,
+      }) storage = await _openInMemoryDb(useNoIsolate: true);
+      final FakeMediaStorageGateway gateway = FakeMediaStorageGateway(
+        permissionStatus: initialStatus,
+        files: files,
+      );
+      gateway.permissionCheckError = permissionCheckError;
+      gateway.throwOnScan = throwOnScan;
+
+      if (preloadedTracks.isNotEmpty) {
+        await storage.tracks.upsertTracks(preloadedTracks);
+      }
+
+      final FakeAudioSessionController session = FakeAudioSessionController();
+      final RecordingPlaybackStateRepository playbackRepository =
+          RecordingPlaybackStateRepository(stored: stored);
+      final MockPlaybackController playbackController =
+          MockPlaybackController.live(
+            audioSessionController: session,
+            trackRepository: storage.tracks,
+            playbackStateRepository: playbackRepository,
+            tracks: const <Track>[],
+            clock: FakeClock().call,
+          );
+      final LibraryController libraryController = LibraryController(
+        mediaStorageGateway: gateway,
+        syncService: LibrarySyncService(
+          mediaStorageGateway: gateway,
+          trackRepository: storage.tracks,
+        ),
+        trackRepository: storage.tracks,
+        playlistRepository: storage.playlists,
+        playbackController: playbackController,
+        initialPermissionStatus: initialStatus,
+      );
+
+      return (
+        gateway: gateway,
+        session: session,
+        playbackRepository: playbackRepository,
+        playbackController: playbackController,
+        libraryController: libraryController,
+        db: storage.db,
+      );
+    }
+
+    test('initializeAndSync restores the persisted queue only after the rescan '
+        'that makes its tracks resolvable finishes', () async {
+      final wired = await createEngineBackedControllers(
+        initialStatus: MediaPermissionStatus.granted,
+        files: <ScannedAudioFile>[
+          _scannedFile(id: 71, fileName: 'Restored.mp3'),
+        ],
+        stored: PersistedPlaybackState(
+          currentTrackId: 'ms_71',
+          queueTrackIds: const <String>['ms_71'],
+          position: const Duration(seconds: 30),
+          isShuffleEnabled: false,
+          repeatMode: PlaybackRepeatMode.off,
+          updatedAt: DateTime(2026, 1, 1),
+        ),
+      );
+      addTearDown(() async {
+        wired.libraryController.dispose();
+        wired.playbackController.dispose();
+        await wired.session.dispose();
+        await wired.db.close();
+      });
+
+      final Completer<void> scanGate = Completer<void>();
+      final Completer<void> scanStarted = Completer<void>();
+      wired.gateway
+        ..scanGate = scanGate
+        ..scanStarted = scanStarted;
+
+      final Future<void> initialization = wired.libraryController
+          .initializeAndSync();
+      await scanStarted.future;
+      expect(wired.session.loadQueueCount, 0);
+      expect(wired.playbackRepository.loadCount, 0);
+
+      scanGate.complete();
+      await initialization;
+      await settlePlaybackAsync();
+
+      expect(wired.session.loadQueueCount, 1);
+      expect(wired.session.queueTrackIds, <String>['ms_71']);
+      expect(wired.session.lastLoadInitialIndex, 0);
+      expect(wired.session.lastLoadInitialPosition,
+          const Duration(seconds: 30));
+      expect(wired.session.lastLoadAutoPlay, isFalse);
+      expect(wired.playbackController.currentTrack?.id, 'ms_71');
+      expect(wired.playbackController.tracks.map((Track t) => t.id),
+          <String>['ms_71']);
+    });
+
+    test('restore still runs when the permission check throws', () async {
+      final wired = await createEngineBackedControllers(
+        initialStatus: MediaPermissionStatus.granted,
+        preloadedTracks: <Track>[buildTestTrack(id: 'seed_1')],
+        permissionCheckError: StateError('permission bridge failed'),
+        stored: PersistedPlaybackState(
+          currentTrackId: 'seed_1',
+          queueTrackIds: const <String>['seed_1'],
+          position: const Duration(seconds: 12),
+          isShuffleEnabled: false,
+          repeatMode: PlaybackRepeatMode.off,
+          updatedAt: DateTime(2026, 1, 1),
+        ),
+      );
+      addTearDown(() async {
+        wired.libraryController.dispose();
+        wired.playbackController.dispose();
+        await wired.session.dispose();
+        await wired.db.close();
+      });
+
+      await wired.libraryController.initializeAndSync();
+      await settlePlaybackAsync();
+
+      expect(wired.libraryController.lastError, isNotNull);
+      expect(wired.session.loadQueueCount, 1);
+      expect(wired.session.queueTrackIds, <String>['seed_1']);
+      expect(wired.session.lastLoadInitialPosition,
+          const Duration(seconds: 12));
+      expect(wired.session.lastLoadAutoPlay, isFalse);
+      expect(wired.playbackController.currentTrack?.id, 'seed_1');
+    });
+
+    test('restore still runs after a rescan failure', () async {
+      final wired = await createEngineBackedControllers(
+        initialStatus: MediaPermissionStatus.granted,
+        throwOnScan: true,
+        preloadedTracks: <Track>[buildTestTrack(id: 'seed_2')],
+        stored: PersistedPlaybackState(
+          currentTrackId: 'seed_2',
+          queueTrackIds: const <String>['seed_2'],
+          position: const Duration(seconds: 9),
+          isShuffleEnabled: false,
+          repeatMode: PlaybackRepeatMode.off,
+          updatedAt: DateTime(2026, 1, 1),
+        ),
+      );
+      addTearDown(() async {
+        wired.libraryController.dispose();
+        wired.playbackController.dispose();
+        await wired.session.dispose();
+        await wired.db.close();
+      });
+
+      await wired.libraryController.initializeAndSync();
+      await settlePlaybackAsync();
+
+      expect(wired.libraryController.lastError, isNotNull);
+      expect(wired.gateway.scanCalls, 1);
+      expect(wired.session.loadQueueCount, 1);
+      expect(wired.session.queueTrackIds, <String>['seed_2']);
+      expect(wired.session.lastLoadAutoPlay, isFalse);
+      expect(wired.playbackController.currentTrack?.id, 'seed_2');
+    });
   });
 }

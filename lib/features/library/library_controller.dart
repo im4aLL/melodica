@@ -100,6 +100,8 @@ class LibraryController extends ChangeNotifier {
       _lastError = error.toString();
       _safeNotify();
     }
+
+    await _playbackController.restorePersistedPlaybackState();
   }
 
   /// Prompts the user for runtime audio permission and immediately syncs
@@ -179,8 +181,14 @@ class LibraryController extends ChangeNotifier {
         return false;
       }
 
-      _playbackController.removeTrack(track.id);
-      await _loadPlaylistsIntoController();
+      final bool removedFromPlayback = await _playbackController.removeTrack(
+        track.id,
+      );
+
+      if (removedFromPlayback) {
+        await _loadPlaylistsIntoController();
+      }
+
       _safeNotify();
       return true;
     } catch (error) {
@@ -242,6 +250,7 @@ class LibraryController extends ChangeNotifier {
       _playbackController.replaceLibrary(
         tracks: result.tracks,
         playlists: playlists,
+        removedTrackIds: result.removedTrackIds.toSet(),
       );
       _lastSyncResult = result;
       _isSyncing = false;

@@ -1,5 +1,52 @@
 import 'package:just_audio/just_audio.dart';
 
+/// A [ShuffleOrder] that preserves the exact playlist order across its initial
+/// population and `just_audio`'s load-time shuffle, while delegating all
+/// subsequent shuffles, insertions, and removals to [DefaultShuffleOrder].
+///
+/// `just_audio` 0.10.6's `AudioPlayer.setAudioSources(..., preload: true)`
+/// calls `clear()`, `insert(0, count)`, and then unconditionally invokes
+/// `shuffle(initialIndex: ...)` inside `AudioPlayer._load`. Overriding both
+/// [insert] and [shuffle] consumes that single load-time shuffle as a no-op so
+/// cold-start restoration reproduces the exact persisted shuffled queue order.
+class PreservedInitialShuffleOrder extends DefaultShuffleOrder {
+  /// Creates a [PreservedInitialShuffleOrder].
+  PreservedInitialShuffleOrder({super.random});
+
+  bool _preserveNextInsert = true;
+  bool _consumeNextLoadShuffle = false;
+
+  @override
+  void clear() {
+    super.clear();
+    _preserveNextInsert = true;
+    _consumeNextLoadShuffle = false;
+  }
+
+  @override
+  void insert(int index, int count) {
+    if (_preserveNextInsert && indices.isEmpty && index == 0) {
+      _preserveNextInsert = false;
+      _consumeNextLoadShuffle = true;
+      indices.addAll(List<int>.generate(count, (int i) => i));
+      return;
+    }
+
+    _preserveNextInsert = false;
+    super.insert(index, count);
+  }
+
+  @override
+  void shuffle({int? initialIndex}) {
+    if (_consumeNextLoadShuffle) {
+      _consumeNextLoadShuffle = false;
+      return;
+    }
+
+    super.shuffle(initialIndex: initialIndex);
+  }
+}
+
 /// Narrow abstraction over `just_audio`'s [AudioPlayer] exposing only the
 /// playback, queue, and stream members required by MelodicaAudioHandler.
 abstract interface class AudioPlayerAdapter {
@@ -55,6 +102,7 @@ abstract interface class AudioPlayerAdapter {
     int? initialIndex,
     Duration? initialPosition,
     bool preload = true,
+    ShuffleOrder? shuffleOrder,
   });
 
   /// Starts or resumes playback.
@@ -163,12 +211,14 @@ class JustAudioPlayerAdapter implements AudioPlayerAdapter {
     int? initialIndex,
     Duration? initialPosition,
     bool preload = true,
+    ShuffleOrder? shuffleOrder,
   }) {
     return _player.setAudioSources(
       children,
       initialIndex: initialIndex,
       initialPosition: initialPosition,
       preload: preload,
+      shuffleOrder: shuffleOrder,
     );
   }
 

@@ -54,6 +54,35 @@ class PlaybackStateRepository {
     );
   }
 
+  /// Updates only `current_track_id`, `position_ms`, and `updated_at` on the
+  /// existing `playback_state` row (`id = 1`) without re-encoding or rewriting
+  /// `queue_track_ids_json`, `shuffle_enabled`, or `repeat_mode`.
+  ///
+  /// Returns `true` when the singleton row existed and was updated, or `false`
+  /// when no full playback snapshot has been persisted yet.
+  Future<bool> savePosition({
+    required String? currentTrackId,
+    required Duration position,
+    required DateTime updatedAt,
+  }) async {
+    final Database db = await _database.open();
+    final int clampedPositionMs =
+        position.isNegative ? 0 : position.inMilliseconds;
+
+    final int updated = await db.update(
+      MelodicaSchema.playbackStateTable,
+      <String, Object?>{
+        'current_track_id': currentTrackId,
+        'position_ms': clampedPositionMs,
+        'updated_at': updatedAt.millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: const <Object?>[_singletonRowId],
+    );
+
+    return updated > 0;
+  }
+
   /// Loads the persisted [PersistedPlaybackState], returning `null` if no
   /// playback snapshot has been saved yet.
   Future<PersistedPlaybackState?> loadPlaybackState() async {

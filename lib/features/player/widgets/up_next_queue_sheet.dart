@@ -32,15 +32,83 @@ Future<void> showUpNextQueueSheet({
 
 /// Modal bottom sheet displaying the currently playing track highlighted above
 /// a live-reorderable Up Next queue list with removal and empty-state support.
-class UpNextQueueSheet extends StatelessWidget {
+class UpNextQueueSheet extends StatefulWidget {
   /// Creates an [UpNextQueueSheet].
   const UpNextQueueSheet({
     required this.controller,
     super.key,
   });
 
-  /// Playback controller supplying the active track and mutable mock queue.
+  /// Playback controller supplying the active track and live playback queue.
   final MockPlaybackController controller;
+
+  @override
+  State<UpNextQueueSheet> createState() => _UpNextQueueSheetState();
+}
+
+/// Manages optimistic local dismissal state for [UpNextQueueSheet] so
+/// [Dismissible] rows leave the widget tree synchronously even while live
+/// audio engine removals complete asynchronously.
+class _UpNextQueueSheetState extends State<UpNextQueueSheet> {
+  final Set<String> _locallyDismissedIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_reconcileDismissedIds);
+  }
+
+  @override
+  void didUpdateWidget(covariant UpNextQueueSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller.removeListener(_reconcileDismissedIds);
+      _locallyDismissedIds.clear();
+      widget.controller.addListener(_reconcileDismissedIds);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_reconcileDismissedIds);
+    super.dispose();
+  }
+
+  /// Drops IDs from [_locallyDismissedIds] once the live queue no longer
+  /// contains them.
+  void _reconcileDismissedIds() {
+    if (_locallyDismissedIds.isEmpty) {
+      return;
+    }
+
+    final Set<String> liveIds = widget.controller.upNextTracks
+        .map((Track track) => track.id)
+        .toSet();
+    _locallyDismissedIds.removeWhere((String id) => !liveIds.contains(id));
+  }
+
+  /// Optimistically hides [trackId], dispatches removal at [upNextIndex], and
+  /// rolls back the local hide if the removal fails or is a no-op.
+  Future<void> _handleRemove(String trackId, int upNextIndex) async {
+    setState(() {
+      _locallyDismissedIds.add(trackId);
+    });
+
+    final bool removed = await widget.controller.removeUpNextAt(upNextIndex);
+
+    if (!removed && mounted) {
+      // Let the optimistic removal commit for one frame before restoring the
+      // row, otherwise a completed Dismissible would still be in the tree.
+      await WidgetsBinding.instance.endOfFrame;
+
+      if (mounted) {
+        setState(() {
+          _locallyDismissedIds.remove(trackId);
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,19 +116,25 @@ class UpNextQueueSheet extends StatelessWidget {
         (MediaQuery.sizeOf(context).height * 0.78).clamp(360.0, 760.0);
 
     return ListenableBuilder(
-      listenable: controller,
+      listenable: widget.controller,
       builder: (BuildContext context, Widget? child) {
         final MelodicaColors baseColors = context.melodicaColors;
-        final AlbumPalette activePalette = controller.currentPalette;
+        final AlbumPalette activePalette = widget.controller.currentPalette;
         final MelodicaColors tintedColors =
             baseColors.withAccent(activePalette.primaryAccent);
-        final Track? currentTrack = controller.currentTrack;
-        final List<Track> upNext = controller.upNextTracks;
-        final bool isPlaying = controller.state.isPlaying;
+        final Track? currentTrack = widget.controller.currentTrack;
+        final List<Track> rawUpNext = widget.controller.upNextTracks;
+        final List<({int upNextIndex, Track track})> visibleUpNext =
+            <({int upNextIndex, Track track})>[
+              for (int i = 0; i < rawUpNext.length; i++)
+                if (!_locallyDismissedIds.contains(rawUpNext[i].id))
+                  (upNextIndex: i, track: rawUpNext[i]),
+            ];
+        final bool isPlaying = widget.controller.state.isPlaying;
 
-        final String subtitle = upNext.isEmpty
+        final String subtitle = visibleUpNext.isEmpty
             ? 'No tracks queued after this'
-            : '${upNext.length} ${upNext.length == 1 ? 'track' : 'tracks'} up next';
+            : '${visibleUpNext.length} ${visibleUpNext.length == 1 ? 'track' : 'tracks'} up next';
 
         return Container(
           height: sheetHeight,
@@ -116,10 +190,10 @@ class UpNextQueueSheet extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (upNext.isNotEmpty)
+                          if (visibleUpNext.isNotEmpty)
                             PressableScale(
                               semanticLabel: 'Clear Up Next queue',
-                              onTap: controller.clearUpNext,
+                              onTap: widget.controller.clearUpNext,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: MelodicaSpacing.sm,
@@ -176,7 +250,7 @@ class UpNextQueueSheet extends StatelessWidget {
                   height: MelodicaSpacing.hairline,
                   color: baseColors.borderHairline,
                 ),
-                if (upNext.isEmpty)
+                if (visibleUpNext.isEmpty)
                   Expanded(
                     child: SingleChildScrollView(
                       child: EmptyErrorState(
@@ -215,8 +289,20 @@ class UpNextQueueSheet extends StatelessWidget {
                         MelodicaSpacing.lg,
                       ),
                       buildDefaultDragHandles: false,
-                      itemCount: upNext.length,
-                      onReorderItem: controller.reorderUpNext,
+                      itemCount: visibleUpNext.length,
+                      onReorderItem: (int oldVisibleIndex, int newVisibleIndex) {
+                        if (oldVisibleIndex < 0 ||
+                            oldVisibleIndex >= visibleUpNext.length ||
+                            newVisibleIndex < 0 ||
+                            newVisibleIndex >= visibleUpNext.length) {
+                          return;
+                        }
+
+                        widget.controller.reorderUpNext(
+                          visibleUpNext[oldVisibleIndex].upNextIndex,
+                          visibleUpNext[newVisibleIndex].upNextIndex,
+                        );
+                      },
                       proxyDecorator: (
                         Widget proxyChild,
                         int index,
@@ -230,7 +316,9 @@ class UpNextQueueSheet extends StatelessWidget {
                         );
                       },
                       itemBuilder: (BuildContext itemContext, int index) {
-                        final Track track = upNext[index];
+                        final ({int upNextIndex, Track track}) entry =
+                            visibleUpNext[index];
+                        final Track track = entry.track;
                         final AlbumPalette trackPalette =
                             MockFixtures.paletteById(track.paletteId);
 
@@ -239,8 +327,9 @@ class UpNextQueueSheet extends StatelessWidget {
                           index: index,
                           track: track,
                           palette: trackPalette,
-                          onPlay: () => controller.playTrack(track),
-                          onRemove: () => controller.removeUpNextAt(index),
+                          onPlay: () => widget.controller.playTrack(track),
+                          onRemove: () =>
+                              _handleRemove(track.id, entry.upNextIndex),
                         );
                       },
                     ),
