@@ -9,28 +9,64 @@ import '../../core/models/album_palette.dart';
 import '../../core/models/playback_state.dart';
 import '../../core/models/playlist.dart';
 import '../../core/models/track.dart';
+import '../../core/platform/audio_engine/audio_engine_models.dart';
+import '../../core/platform/audio_engine/audio_session_controller.dart';
+import '../../core/platform/audio_engine/melodica_audio_handler.dart';
 import '../playlists/playlist_store.dart';
+import 'playback_engine_bridge.dart';
 
-/// Lightweight in-memory playback controller for Phase 1 UI interactions.
+/// Playback and library state controller for Melodica's player UI.
 ///
-/// Manages mock queue state, active track selection, play/pause toggling, and
-/// next/previous track stepping without real audio output.
+/// Use [MockPlaybackController.live] in production to bind an
+/// [AudioSessionController] with empty initial state (no fixture defaults).
+/// The default constructor remains available for in-memory Phase 1 UI tests.
 class MockPlaybackController extends ChangeNotifier {
   /// Creates a [MockPlaybackController] seeded with [tracks], [playlists], and
-  /// [initialState].
+  /// [initialState] for tests or explicit state injection.
   MockPlaybackController({
     List<Track>? tracks,
     List<Playlist>? playlists,
     PlaybackQueueState initialState = MockFixtures.initialPlaybackState,
     this.trackRepository,
-  })  : _tracks = List<Track>.of(tracks ?? MockFixtures.tracks),
-        _playlistStore = PlaylistStore(initialPlaylists: playlists),
-        _state = initialState;
+    this.audioSessionController,
+  }) : _tracks = List<Track>.of(tracks ?? MockFixtures.tracks),
+       _playlistStore = PlaylistStore(initialPlaylists: playlists),
+       _state = initialState {
+    _initEngineBridge();
+  }
+
+  /// Creates a production playback controller bound to a live
+  /// [audioSessionController] with empty initial library/queue state and no
+  /// fixture defaults.
+  MockPlaybackController.live({
+    required AudioSessionController this.audioSessionController,
+    required TrackRepository this.trackRepository,
+    List<Track> tracks = const <Track>[],
+    List<Playlist> playlists = const <Playlist>[],
+  }) : _tracks = List<Track>.of(tracks),
+       _playlistStore = PlaylistStore(initialPlaylists: playlists),
+       _state = const PlaybackQueueState(
+         currentTrackId: null,
+         queueTrackIds: <String>[],
+         position: Duration.zero,
+         isPlaying: false,
+         isShuffleEnabled: false,
+         repeatMode: PlaybackRepeatMode.off,
+       ) {
+    _initEngineBridge();
+  }
 
   final List<Track> _tracks;
   final PlaylistStore _playlistStore;
   final TrackRepository? trackRepository;
+  final AudioSessionController? audioSessionController;
   PlaybackQueueState _state;
+  PlaybackEngineBridge? _engineBridge;
+
+  /// Stream of recoverable playback failures from the attached audio engine.
+  Stream<AudioPlaybackFailure> get playbackFailureStream =>
+      _engineBridge?.playbackFailureStream ??
+      const Stream<AudioPlaybackFailure>.empty();
 
   /// All available mock tracks known to the controller.
   List<Track> get tracks => List<Track>.unmodifiable(_tracks);
@@ -130,9 +166,17 @@ class MockPlaybackController extends ChangeNotifier {
 
   /// Toggles between playing and paused states.
   void togglePlayPause() {
+    if (_engineBridge != null) {
+      _engineBridge!.togglePlayPause(
+        currentState: _state,
+        fallbackTracks: _tracks,
+      );
+      return;
+    }
+
     if (currentTrack == null) {
       if (_tracks.isNotEmpty) {
-        playTrack(_tracks.first);
+        playTrack(_tracks.first, queue: _tracks);
       }
 
       return;
@@ -152,6 +196,11 @@ class MockPlaybackController extends ChangeNotifier {
   /// Stops playback, clears the active track and queue, and hides the
   /// mini-player.
   void stopPlayback() {
+    if (_engineBridge != null) {
+      _engineBridge!.stopPlayback();
+      return;
+    }
+
     _state = PlaybackQueueState(
       currentTrackId: null,
       queueTrackIds: const <String>[],
@@ -165,6 +214,11 @@ class MockPlaybackController extends ChangeNotifier {
 
   /// Advances to the next track in the active queue, wrapping to the start.
   void nextTrack() {
+    if (_engineBridge != null) {
+      _engineBridge!.nextTrack(currentState: _state, fallbackTracks: _tracks);
+      return;
+    }
+
     final List<String> queue = _resolvedQueueIds();
 
     if (queue.isEmpty) {
@@ -172,8 +226,9 @@ class MockPlaybackController extends ChangeNotifier {
     }
 
     final int currentIndex = queue.indexOf(_state.currentTrackId ?? '');
-    final int nextIndex =
-        currentIndex < 0 ? 0 : (currentIndex + 1) % queue.length;
+    final int nextIndex = currentIndex < 0
+        ? 0
+        : (currentIndex + 1) % queue.length;
     final String nextId = queue[nextIndex];
 
     _state = PlaybackQueueState(
@@ -188,11 +243,34 @@ class MockPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Steps back to the previous track in the active queue, wrapping to the end.
+  /// Restarts the current track when elapsed position exceeds 3 seconds, or
+  /// steps back to the previous track in the active queue otherwise.
   void previousTrack() {
+    if (_engineBridge != null) {
+      _engineBridge!.previousTrack(
+        currentState: _state,
+        fallbackTracks: _tracks,
+      );
+      return;
+    }
+
     final List<String> queue = _resolvedQueueIds();
 
     if (queue.isEmpty) {
+      return;
+    }
+
+    if (_state.currentTrackId != null &&
+        _state.position > MelodicaAudioHandler.previousRestartThreshold) {
+      _state = PlaybackQueueState(
+        currentTrackId: _state.currentTrackId,
+        queueTrackIds: _state.queueTrackIds,
+        position: Duration.zero,
+        isPlaying: _state.isPlaying,
+        isShuffleEnabled: _state.isShuffleEnabled,
+        repeatMode: _state.repeatMode,
+      );
+      notifyListeners();
       return;
     }
 
@@ -214,15 +292,26 @@ class MockPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Loads [track] as the active track and starts mock playback.
+  /// Loads [track] as the active track and starts playback.
   ///
-  /// When [queue] is provided, replaces the active queue with its track IDs.
+  /// When [queue] is provided, replaces the active queue with its tracks.
   void playTrack(Track track, {List<Track>? queue}) {
+    if (_engineBridge != null) {
+      _engineBridge!.playTrack(
+        track,
+        currentState: _state,
+        queue: queue,
+        resolveTracks: (List<String> ids) =>
+            _tracksForIds(ids, fallback: track),
+      );
+      return;
+    }
+
     final List<String> nextQueue = queue != null
         ? queue.map((Track item) => item.id).toList(growable: false)
         : (_state.queueTrackIds.contains(track.id)
-            ? _state.queueTrackIds
-            : <String>[track.id, ..._state.queueTrackIds]);
+              ? _state.queueTrackIds
+              : <String>[track.id, ..._state.queueTrackIds]);
 
     _state = PlaybackQueueState(
       currentTrackId: track.id,
@@ -242,13 +331,19 @@ class MockPlaybackController extends ChangeNotifier {
       return;
     }
 
+    if (_engineBridge != null) {
+      _engineBridge!.playShuffled(tracks);
+      return;
+    }
+
     final List<Track> shuffled = List<Track>.of(tracks);
     shuffled.shuffle(random);
 
     _state = PlaybackQueueState(
       currentTrackId: shuffled.first.id,
-      queueTrackIds:
-          shuffled.map((Track item) => item.id).toList(growable: false),
+      queueTrackIds: shuffled
+          .map((Track item) => item.id)
+          .toList(growable: false),
       position: Duration.zero,
       isPlaying: true,
       isShuffleEnabled: true,
@@ -260,6 +355,11 @@ class MockPlaybackController extends ChangeNotifier {
 
   /// Inserts [track] immediately after the current track in the active queue.
   void playNext(Track track) {
+    if (_engineBridge != null) {
+      _engineBridge!.playNext(track);
+      return;
+    }
+
     if (currentTrack == null) {
       playTrack(track);
       return;
@@ -288,6 +388,11 @@ class MockPlaybackController extends ChangeNotifier {
 
   /// Appends [track] to the end of the active queue if not already queued.
   void addToQueue(Track track) {
+    if (_engineBridge != null) {
+      _engineBridge!.addToQueue(track);
+      return;
+    }
+
     if (currentTrack == null) {
       playTrack(track);
       return;
@@ -420,8 +525,8 @@ class MockPlaybackController extends ChangeNotifier {
       if (nextQueue.isNotEmpty) {
         final int targetIndex =
             removedQueueIndex < 0 || removedQueueIndex >= nextQueue.length
-                ? 0
-                : removedQueueIndex;
+            ? 0
+            : removedQueueIndex;
         nextCurrentId = nextQueue[targetIndex];
       } else if (_tracks.isNotEmpty) {
         nextCurrentId = _tracks.first.id;
@@ -452,6 +557,11 @@ class MockPlaybackController extends ChangeNotifier {
       clamped = track.duration;
     }
 
+    if (_engineBridge != null) {
+      _engineBridge!.seekTo(clamped);
+      return;
+    }
+
     _state = PlaybackQueueState(
       currentTrackId: _state.currentTrackId,
       queueTrackIds: _state.queueTrackIds,
@@ -463,14 +573,21 @@ class MockPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Toggles shuffle mode on or off in mock playback state.
+  /// Toggles shuffle mode on or off.
   void toggleShuffle() {
+    final bool nextShuffle = !_state.isShuffleEnabled;
+
+    if (_engineBridge != null) {
+      _engineBridge!.setShuffleEnabled(nextShuffle);
+      return;
+    }
+
     _state = PlaybackQueueState(
       currentTrackId: _state.currentTrackId,
       queueTrackIds: _state.queueTrackIds,
       position: _state.position,
       isPlaying: _state.isPlaying,
-      isShuffleEnabled: !_state.isShuffleEnabled,
+      isShuffleEnabled: nextShuffle,
       repeatMode: _state.repeatMode,
     );
     notifyListeners();
@@ -484,6 +601,11 @@ class MockPlaybackController extends ChangeNotifier {
       PlaybackRepeatMode.all => PlaybackRepeatMode.one,
       PlaybackRepeatMode.one => PlaybackRepeatMode.off,
     };
+
+    if (_engineBridge != null) {
+      _engineBridge!.setRepeatMode(nextMode);
+      return;
+    }
 
     _state = PlaybackQueueState(
       currentTrackId: _state.currentTrackId,
@@ -517,6 +639,14 @@ class MockPlaybackController extends ChangeNotifier {
       return;
     }
 
+    if (_engineBridge != null) {
+      _engineBridge!.reorderQueueItem(
+        upNextStart + oldIndex,
+        upNextStart + newIndex,
+      );
+      return;
+    }
+
     final List<String> updated = List<String>.of(_state.queueTrackIds);
     final String movedId = updated.removeAt(upNextStart + oldIndex);
     updated.insert(upNextStart + newIndex, movedId);
@@ -533,7 +663,7 @@ class MockPlaybackController extends ChangeNotifier {
   }
 
   /// Removes the track at [upNextIndex] from [upNextTracks] without deleting
-  /// it from the mock library.
+  /// it from the library.
   void removeUpNextAt(int upNextIndex) {
     final int currentIndex = currentQueueIndex;
     if (currentIndex < 0) {
@@ -542,6 +672,11 @@ class MockPlaybackController extends ChangeNotifier {
 
     final int queueIndex = currentIndex + 1 + upNextIndex;
     if (upNextIndex < 0 || queueIndex >= _state.queueTrackIds.length) {
+      return;
+    }
+
+    if (_engineBridge != null) {
+      _engineBridge!.removeQueueItemAt(queueIndex);
       return;
     }
 
@@ -563,6 +698,14 @@ class MockPlaybackController extends ChangeNotifier {
   void clearUpNext() {
     final int currentIndex = currentQueueIndex;
     if (currentIndex < 0 || currentIndex + 1 >= _state.queueTrackIds.length) {
+      return;
+    }
+
+    if (_engineBridge != null) {
+      _engineBridge!.clearUpNext(
+        currentQueueIndex: currentIndex,
+        queueLength: _state.queueTrackIds.length,
+      );
       return;
     }
 
@@ -641,6 +784,63 @@ class MockPlaybackController extends ChangeNotifier {
     if (_playlistStore.setTrackPlaylists(trackId, selectedPlaylistIds)) {
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _engineBridge?.dispose();
+    super.dispose();
+  }
+
+  /// Attaches [PlaybackEngineBridge] when an [audioSessionController] is wired.
+  void _initEngineBridge() {
+    final AudioSessionController? session = audioSessionController;
+
+    if (session == null) {
+      return;
+    }
+
+    _engineBridge = PlaybackEngineBridge(
+      session: session,
+      onStateChanged: (PlaybackQueueState incoming) {
+        _state = incoming;
+        notifyListeners();
+      },
+      onPositionChanged: (Duration position) {
+        if (_state.position == position) {
+          return;
+        }
+
+        _state = PlaybackQueueState(
+          currentTrackId: _state.currentTrackId,
+          queueTrackIds: _state.queueTrackIds,
+          position: position,
+          isPlaying: _state.isPlaying,
+          isShuffleEnabled: _state.isShuffleEnabled,
+          repeatMode: _state.repeatMode,
+        );
+        notifyListeners();
+      },
+      onTrackPlaybackStarted: _recordTrackPlayback,
+    );
+  }
+
+  /// Resolves [trackIds] into [Track] objects, ensuring [fallback] is included
+  /// when present.
+  List<Track> _tracksForIds(List<String> trackIds, {Track? fallback}) {
+    final List<Track> resolved = <Track>[];
+
+    for (final String id in trackIds) {
+      final Track? found = _findTrackById(id);
+
+      if (found != null) {
+        resolved.add(found);
+      } else if (fallback != null && fallback.id == id) {
+        resolved.add(fallback);
+      }
+    }
+
+    return resolved;
   }
 
   /// Returns the [Track] matching [trackId], or `null` if not found.

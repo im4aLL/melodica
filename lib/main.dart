@@ -6,9 +6,7 @@ import 'core/artwork/artwork_cache_service.dart';
 import 'core/database/melodica_database.dart';
 import 'core/database/playlist_repository.dart';
 import 'core/database/track_repository.dart';
-import 'core/models/playback_state.dart';
-import 'core/models/playlist.dart';
-import 'core/models/track.dart';
+import 'core/platform/audio_engine/just_audio_session_controller.dart';
 import 'core/platform/media_storage/android_media_storage_gateway.dart';
 import 'core/platform/metadata/android_metadata_service.dart';
 import 'features/library/library_controller.dart';
@@ -16,7 +14,11 @@ import 'features/library/library_sync_service.dart';
 import 'features/player/mock_playback_controller.dart';
 
 /// Application entry point for Melodica.
-void main() {
+///
+/// [JustAudioSessionController] is intentionally owned for the full process
+/// lifetime so the Android foreground `AudioService` continues serving lock
+/// screen and notification controls while the UI is backgrounded.
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
@@ -33,18 +35,18 @@ void main() {
     metadataService: metadataService,
     artworkCacheService: artworkCacheService,
   );
-  final MockPlaybackController playbackController = MockPlaybackController(
-    tracks: const <Track>[],
-    playlists: const <Playlist>[],
+  final JustAudioSessionController audioSessionController =
+      JustAudioSessionController();
+
+  try {
+    await audioSessionController.initialize();
+  } catch (error) {
+    debugPrint('AudioSessionController init deferred: $error');
+  }
+
+  final MockPlaybackController playbackController = MockPlaybackController.live(
     trackRepository: trackRepository,
-    initialState: const PlaybackQueueState(
-      currentTrackId: null,
-      queueTrackIds: <String>[],
-      position: Duration.zero,
-      isPlaying: false,
-      isShuffleEnabled: false,
-      repeatMode: PlaybackRepeatMode.off,
-    ),
+    audioSessionController: audioSessionController,
   );
   final LibraryController libraryController = LibraryController(
     mediaStorageGateway: mediaStorageGateway,

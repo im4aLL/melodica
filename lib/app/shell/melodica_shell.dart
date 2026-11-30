@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/audio_engine/audio_engine_models.dart';
 import '../../features/downloads/downloads_tab_screen.dart';
 import '../../features/library/library_controller.dart';
 import '../../features/library/library_tab_screen.dart';
@@ -51,25 +54,27 @@ class _MelodicaShellState extends State<MelodicaShell>
     with WidgetsBindingObserver {
   MelodicaTab _activeTab = MelodicaTab.library;
   final ValueNotifier<bool> _activeTabCanPop = ValueNotifier<bool>(false);
+  StreamSubscription<AudioPlaybackFailure>? _playbackFailureSub;
 
   late final Map<MelodicaTab, GlobalKey<NavigatorState>> _navigatorKeys =
       <MelodicaTab, GlobalKey<NavigatorState>>{
-    for (final MelodicaTab tab in MelodicaTab.values)
-      tab: GlobalKey<NavigatorState>(debugLabel: 'tab_${tab.name}'),
-  };
+        for (final MelodicaTab tab in MelodicaTab.values)
+          tab: GlobalKey<NavigatorState>(debugLabel: 'tab_${tab.name}'),
+      };
 
   late final Map<MelodicaTab, _TabNavigatorObserver> _observers =
       <MelodicaTab, _TabNavigatorObserver>{
-    for (final MelodicaTab tab in MelodicaTab.values)
-      tab: _TabNavigatorObserver(
-        onStackChanged: () => _syncActiveTabCanPop(),
-      ),
-  };
+        for (final MelodicaTab tab in MelodicaTab.values)
+          tab: _TabNavigatorObserver(
+            onStackChanged: () => _syncActiveTabCanPop(),
+          ),
+      };
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _attachPlaybackFailureListener();
     _triggerInitialSync();
   }
 
@@ -77,9 +82,32 @@ class _MelodicaShellState extends State<MelodicaShell>
   void didUpdateWidget(covariant MelodicaShell oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    if (widget.controller != oldWidget.controller) {
+      _attachPlaybackFailureListener();
+    }
+
     if (widget.libraryController != oldWidget.libraryController) {
       _triggerInitialSync();
     }
+  }
+
+  /// Listens for non-fatal playback errors and surfaces a brief snackbar.
+  void _attachPlaybackFailureListener() {
+    unawaited(_playbackFailureSub?.cancel());
+    _playbackFailureSub = widget.controller.playbackFailureStream.listen((
+      AudioPlaybackFailure failure,
+    ) {
+      if (!mounted) {
+        return;
+      }
+
+      final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+        context,
+      );
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failure.message)));
+    });
   }
 
   @override
@@ -100,6 +128,7 @@ class _MelodicaShellState extends State<MelodicaShell>
 
   @override
   void dispose() {
+    unawaited(_playbackFailureSub?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     _activeTabCanPop.dispose();
     super.dispose();
@@ -118,7 +147,9 @@ class _MelodicaShellState extends State<MelodicaShell>
   /// Switches to [tab], or pops its nested stack to root if already active.
   void _handleSelectTab(MelodicaTab tab) {
     if (tab == _activeTab) {
-      _navigatorKeys[tab]?.currentState?.popUntil((Route<dynamic> r) => r.isFirst);
+      _navigatorKeys[tab]?.currentState?.popUntil(
+        (Route<dynamic> r) => r.isFirst,
+      );
       _syncActiveTabCanPop();
       return;
     }
@@ -144,15 +175,13 @@ class _MelodicaShellState extends State<MelodicaShell>
   Widget _buildTabRoot(MelodicaTab tab) {
     return switch (tab) {
       MelodicaTab.library => LibraryTabScreen(
-          controller: widget.controller,
-          onNavigateToDownloads: () => _handleSelectTab(MelodicaTab.downloads),
-        ),
+        controller: widget.controller,
+        onNavigateToDownloads: () => _handleSelectTab(MelodicaTab.downloads),
+      ),
       MelodicaTab.playlists => PlaylistsTabScreen(
-          controller: widget.controller,
-        ),
-      MelodicaTab.search => SearchTabScreen(
-          controller: widget.controller,
-        ),
+        controller: widget.controller,
+      ),
+      MelodicaTab.search => SearchTabScreen(controller: widget.controller),
       MelodicaTab.downloads => const DownloadsTabScreen(),
     };
   }
@@ -160,8 +189,9 @@ class _MelodicaShellState extends State<MelodicaShell>
   @override
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
-    final double bottomClearance =
-        MelodicaShellScope.computeBottomInset(context);
+    final double bottomClearance = MelodicaShellScope.computeBottomInset(
+      context,
+    );
     final SystemUiOverlayStyle overlayStyle =
         MelodicaTheme.systemOverlayStyleFor(colors.brightness);
 
@@ -184,73 +214,75 @@ class _MelodicaShellState extends State<MelodicaShell>
           backgroundColor: colors.background,
           resizeToAvoidBottomInset: false,
           body: Stack(
-          children: <Widget>[
-            MelodicaShellScope(
-              bottomInset: bottomClearance,
-              themeMode: widget.themeMode,
-              onThemeModeChanged: widget.onThemeModeChanged,
-              libraryController: widget.libraryController,
-              child: IndexedStack(
-                index: _activeTab.index,
-                children: MelodicaTab.values.map((MelodicaTab tab) {
-                  return _TabNavigator(
-                    navigatorKey: _navigatorKeys[tab]!,
-                    observer: _observers[tab]!,
-                    rootBuilder: () => _buildTabRoot(tab),
-                  );
-                }).toList(growable: false),
+            children: <Widget>[
+              MelodicaShellScope(
+                bottomInset: bottomClearance,
+                themeMode: widget.themeMode,
+                onThemeModeChanged: widget.onThemeModeChanged,
+                libraryController: widget.libraryController,
+                child: IndexedStack(
+                  index: _activeTab.index,
+                  children: MelodicaTab.values
+                      .map((MelodicaTab tab) {
+                        return _TabNavigator(
+                          navigatorKey: _navigatorKeys[tab]!,
+                          observer: _observers[tab]!,
+                          rootBuilder: () => _buildTabRoot(tab),
+                        );
+                      })
+                      .toList(growable: false),
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.surfaceTranslucent,
-                  border: Border(
-                    top: BorderSide(
-                      color: colors.borderHairline,
-                      width: MelodicaSpacing.hairline,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.surfaceTranslucent,
+                    border: Border(
+                      top: BorderSide(
+                        color: colors.borderHairline,
+                        width: MelodicaSpacing.hairline,
+                      ),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: ListenableBuilder(
+                      listenable: widget.controller,
+                      builder: (BuildContext context, Widget? child) {
+                        final bool hasActiveTrack =
+                            widget.controller.currentTrack != null;
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            MiniPlayer(
+                              controller: widget.controller,
+                              onOpenNowPlaying: () => showNowPlayingSheet(
+                                context: context,
+                                controller: widget.controller,
+                              ),
+                            ),
+                            if (hasActiveTrack)
+                              Divider(
+                                height: MelodicaSpacing.hairline,
+                                color: colors.borderHairline,
+                              ),
+                            MelodicaBottomNavBar(
+                              activeTab: _activeTab,
+                              onSelectTab: _handleSelectTab,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
-                child: SafeArea(
-                  top: false,
-                  child: ListenableBuilder(
-                    listenable: widget.controller,
-                    builder: (BuildContext context, Widget? child) {
-                      final bool hasActiveTrack =
-                          widget.controller.currentTrack != null;
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          MiniPlayer(
-                            controller: widget.controller,
-                            onOpenNowPlaying: () => showNowPlayingSheet(
-                              context: context,
-                              controller: widget.controller,
-                            ),
-                          ),
-                          if (hasActiveTrack)
-                            Divider(
-                              height: MelodicaSpacing.hairline,
-                              color: colors.borderHairline,
-                            ),
-                          MelodicaBottomNavBar(
-                            activeTab: _activeTab,
-                            onSelectTab: _handleSelectTab,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

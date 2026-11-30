@@ -1,15 +1,17 @@
 package com.melodica.app
 
 import android.content.Intent
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Main Flutter activity for Melodica, registering platform channels for
- * Scoped Storage `MediaStore` access and runtime media permissions.
+ * Main Flutter activity for Melodica, extending [AudioServiceActivity] to share
+ * the background audio service engine while registering platform channels for
+ * Scoped Storage `MediaStore` access, metadata extraction, and runtime media
+ * permissions.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
     private var mediaStorageChannel: MethodChannel? = null
     private var mediaStorageHandler: MediaStorageHandler? = null
     private var metadataChannel: MethodChannel? = null

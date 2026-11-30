@@ -41,11 +41,17 @@ void main() {
       expect(notifications, 2);
     });
 
-    test('nextTrack and previousTrack wrap around and reset position', () {
+    test('nextTrack and previousTrack respect 3-second restart and wrap around', () {
       final MockPlaybackController controller = MockPlaybackController();
       addTearDown(controller.dispose);
       final List<String> queue = controller.state.queueTrackIds;
 
+      // Initial fixture position exceeds 3 seconds, so first previous restarts.
+      controller.previousTrack();
+      expect(controller.currentTrack?.id, queue.first);
+      expect(controller.state.position, Duration.zero);
+
+      // Second previous at 0:00 wraps to the last track.
       controller.previousTrack();
       expect(controller.currentTrack?.id, queue.last);
       expect(controller.state.position, Duration.zero);
@@ -59,21 +65,23 @@ void main() {
       expect(controller.state.position, Duration.zero);
     });
 
-    test('playTrack switches active track, resets position, and updates palette',
-        () {
-      final MockPlaybackController controller = MockPlaybackController();
-      addTearDown(controller.dispose);
-      final Track amberTrack = MockFixtures.tracks.firstWhere(
-        (Track track) => track.paletteId == 'amber_dusk',
-      );
+    test(
+      'playTrack switches active track, resets position, and updates palette',
+      () {
+        final MockPlaybackController controller = MockPlaybackController();
+        addTearDown(controller.dispose);
+        final Track amberTrack = MockFixtures.tracks.firstWhere(
+          (Track track) => track.paletteId == 'amber_dusk',
+        );
 
-      controller.playTrack(amberTrack);
+        controller.playTrack(amberTrack);
 
-      expect(controller.currentTrack?.id, amberTrack.id);
-      expect(controller.state.position, Duration.zero);
-      expect(controller.state.isPlaying, isTrue);
-      expect(controller.currentPalette.id, 'amber_dusk');
-    });
+        expect(controller.currentTrack?.id, amberTrack.id);
+        expect(controller.state.position, Duration.zero);
+        expect(controller.state.isPlaying, isTrue);
+        expect(controller.currentPalette.id, 'amber_dusk');
+      },
+    );
 
     test('seekTo clamps position between zero and track duration', () {
       final MockPlaybackController controller = MockPlaybackController();
@@ -114,112 +122,122 @@ void main() {
   });
 
   group('MelodicaShell & MiniPlayer', () {
-    testWidgets('renders custom 4-tab bar without stock Material NavigationBar',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(const MelodicaApp());
+    testWidgets(
+      'renders custom 4-tab bar without stock Material NavigationBar',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(const MelodicaApp());
 
-      expect(find.byType(MelodicaBottomNavBar), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
-      expect(find.byType(BottomNavigationBar), findsNothing);
+        expect(find.byType(MelodicaBottomNavBar), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(BottomNavigationBar), findsNothing);
 
-      expect(find.text('Library'), findsWidgets);
-      expect(find.text('Playlists'), findsOneWidget);
-      expect(find.text('Search'), findsOneWidget);
-      expect(find.text('Downloads'), findsOneWidget);
-    });
-
-    testWidgets('switches theme mode via Settings screen and updates brightness',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(const MelodicaApp());
-
-      expect(
-        Theme.of(tester.element(find.byType(MelodicaBottomNavBar))).brightness,
-        Brightness.dark,
-      );
-
-      await tester.tap(find.byIcon(Ionicons.settingsOutline));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey<String>('theme_mode_light')));
-      await tester.pumpAndSettle();
-
-      expect(
-        Theme.of(tester.element(find.byType(MelodicaBottomNavBar))).brightness,
-        Brightness.light,
-      );
-    });
+        expect(find.text('Library'), findsWidgets);
+        expect(find.text('Playlists'), findsOneWidget);
+        expect(find.text('Search'), findsOneWidget);
+        expect(find.text('Downloads'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'switches tabs smoothly and preserves independent navigation stacks', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(const MelodicaApp());
+      'switches theme mode via Settings screen and updates brightness',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(const MelodicaApp());
 
-      final Finder navBar = find.byType(MelodicaBottomNavBar);
+        expect(
+          Theme.of(tester.element(find.byType(MelodicaBottomNavBar)))
+              .brightness,
+          Brightness.dark,
+        );
 
-      // Push nested artist -> album route in Library tab.
-      await tester.tap(find.text('Klara Lindqvist').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Northern Echoes').first);
-      await tester.pumpAndSettle();
-      expect(find.text('01'), findsOneWidget);
+        await tester.tap(find.byIcon(Ionicons.settingsOutline));
+        await tester.pumpAndSettle();
 
-      // Switch to Playlists tab and push nested playlist route.
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Playlists')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Favorites'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey<String>('theme_mode_light')),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Favorites'));
-      await tester.pumpAndSettle();
-      expect(find.text('5 tracks'), findsOneWidget);
-
-      // Switch back to Library: nested album route is preserved.
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Library')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('01'), findsOneWidget);
-
-      // Tapping active Library tab pops its stack back to root.
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Library')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('10 local tracks'), findsOneWidget);
-    });
+        expect(
+          Theme.of(tester.element(find.byType(MelodicaBottomNavBar)))
+              .brightness,
+          Brightness.light,
+        );
+      },
+    );
 
     testWidgets(
-        'system back pops nested tab route and allows root pop at tab root', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(const MelodicaApp());
+      'switches tabs smoothly and preserves independent navigation stacks',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(const MelodicaApp());
 
-      final Finder popScopeFinder =
-          find.byWidgetPredicate((Widget widget) => widget is PopScope);
+        final Finder navBar = find.byType(MelodicaBottomNavBar);
 
-      // At tab root, PopScope allows system back to exit/pop root.
-      PopScope<Object?> popScope =
-          tester.widget<PopScope<Object?>>(popScopeFinder.first);
-      expect(popScope.canPop, isTrue);
+        // Push nested artist -> album route in Library tab.
+        await tester.tap(find.text('Klara Lindqvist').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Northern Echoes').first);
+        await tester.pumpAndSettle();
+        expect(find.text('01'), findsOneWidget);
 
-      // Push nested route on Library tab; PopScope intercepts back.
-      await tester.tap(find.text('Klara Lindqvist').first);
-      await tester.pumpAndSettle();
-      expect(find.text('All Songs'), findsOneWidget);
+        // Switch to Playlists tab and push nested playlist route.
+        await tester.tap(
+          find.descendant(of: navBar, matching: find.text('Playlists')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Favorites'), findsOneWidget);
 
-      popScope = tester.widget<PopScope<Object?>>(popScopeFinder.first);
-      expect(popScope.canPop, isFalse);
+        await tester.tap(find.text('Favorites'));
+        await tester.pumpAndSettle();
+        expect(find.text('5 tracks'), findsOneWidget);
 
-      // Dispatch system back; nested route pops back to Library root.
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+        // Switch back to Library: nested album route is preserved.
+        await tester.tap(
+          find.descendant(of: navBar, matching: find.text('Library')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('01'), findsOneWidget);
 
-      expect(find.text('10 local tracks'), findsOneWidget);
-      popScope = tester.widget<PopScope<Object?>>(popScopeFinder.first);
-      expect(popScope.canPop, isTrue);
-    });
+        // Tapping active Library tab pops its stack back to root.
+        await tester.tap(
+          find.descendant(of: navBar, matching: find.text('Library')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('10 local tracks'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'system back pops nested tab route and allows root pop at tab root',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(const MelodicaApp());
+
+        final Finder popScopeFinder = find.byWidgetPredicate(
+          (Widget widget) => widget is PopScope,
+        );
+
+        // At tab root, PopScope allows system back to exit/pop root.
+        PopScope<Object?> popScope = tester.widget<PopScope<Object?>>(
+          popScopeFinder.first,
+        );
+        expect(popScope.canPop, isTrue);
+
+        // Push nested route on Library tab; PopScope intercepts back.
+        await tester.tap(find.text('Klara Lindqvist').first);
+        await tester.pumpAndSettle();
+        expect(find.text('All Songs'), findsOneWidget);
+
+        popScope = tester.widget<PopScope<Object?>>(popScopeFinder.first);
+        expect(popScope.canPop, isFalse);
+
+        // Dispatch system back; nested route pops back to Library root.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        expect(find.text('10 local tracks'), findsOneWidget);
+        popScope = tester.widget<PopScope<Object?>>(popScopeFinder.first);
+        expect(popScope.canPop, isTrue);
+      },
+    );
 
     testWidgets('preserves scroll position independently across tab switches', (
       WidgetTester tester,
@@ -269,165 +287,165 @@ void main() {
     });
 
     testWidgets(
-        'mini-player updates track, palette tint, and app accent across all tabs',
-        (WidgetTester tester) async {
-      final MockPlaybackController controller = MockPlaybackController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(MelodicaApp(playbackController: controller));
+      'mini-player updates track, palette tint, and app accent across all tabs',
+      (WidgetTester tester) async {
+        final MockPlaybackController controller = MockPlaybackController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(MelodicaApp(playbackController: controller));
 
-      final Finder navBar = find.byType(MelodicaBottomNavBar);
-      final Finder miniPlayerFinder = find.byType(MiniPlayer);
-      expect(miniPlayerFinder, findsOneWidget);
-      expect(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.text('Glass Harbor'),
-        ),
-        findsOneWidget,
-      );
+        final Finder navBar = find.byType(MelodicaBottomNavBar);
+        final Finder miniPlayerFinder = find.byType(MiniPlayer);
+        expect(miniPlayerFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: miniPlayerFinder,
+            matching: find.text('Glass Harbor'),
+          ),
+          findsOneWidget,
+        );
 
-      final TranslucentSurface initialSurface = tester.widget<TranslucentSurface>(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.byType(TranslucentSurface),
-        ),
-      );
-      expect(
-        initialSurface.tintColor,
-        MockFixtures.paletteById('indigo_nocturne').primaryAccent,
-      );
+        final TranslucentSurface initialSurface = tester
+            .widget<TranslucentSurface>(
+              find.descendant(
+                of: miniPlayerFinder,
+                matching: find.byType(TranslucentSurface),
+              ),
+            );
+        expect(
+          initialSurface.tintColor,
+          MockFixtures.paletteById('indigo_nocturne').primaryAccent,
+        );
 
-      // Toggle pause via mini-player button without opening sheet.
-      await tester.tap(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.byIcon(Ionicons.pause),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(controller.state.isPlaying, isFalse);
-      expect(find.byType(NowPlayingSheet), findsNothing);
+        // Toggle pause via mini-player button without opening sheet.
+        await tester.tap(
+          find.descendant(
+            of: miniPlayerFinder,
+            matching: find.byIcon(Ionicons.pause),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.state.isPlaying, isFalse);
+        expect(find.byType(NowPlayingSheet), findsNothing);
 
-      // Advance to next track via mini-player button.
-      await tester.tap(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.byIcon(Ionicons.playSkipForward),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(controller.currentTrack?.title, 'Sodium Lights');
-      expect(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.text('Sodium Lights'),
-        ),
-        findsOneWidget,
-      );
+        // Advance to next track via mini-player button.
+        await tester.tap(
+          find.descendant(
+            of: miniPlayerFinder,
+            matching: find.byIcon(Ionicons.playSkipForward),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.currentTrack?.title, 'Sodium Lights');
+        expect(
+          find.descendant(
+            of: miniPlayerFinder,
+            matching: find.text('Sodium Lights'),
+          ),
+          findsOneWidget,
+        );
 
-      // Tap a track in Search tab and verify mini-player tint & accent update.
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Search')),
-      );
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Terracotta');
-      await tester.pumpAndSettle();
+        // Tap a track in Search tab and verify mini-player tint & accent update.
+        await tester.tap(
+          find.descendant(of: navBar, matching: find.text('Search')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Terracotta');
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Terracotta Sky').first);
-      await tester.pumpAndSettle();
-      expect(controller.currentTrack?.title, 'Terracotta Sky');
-      expect(controller.currentPalette.id, 'amber_dusk');
+        await tester.tap(find.text('Terracotta Sky').first);
+        await tester.pumpAndSettle();
+        expect(controller.currentTrack?.title, 'Terracotta Sky');
+        expect(controller.currentPalette.id, 'amber_dusk');
 
-      final TranslucentSurface updatedSurface = tester.widget<TranslucentSurface>(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.byType(TranslucentSurface),
-        ),
-      );
-      final Color expectedAmber =
-          MockFixtures.paletteById('amber_dusk').primaryAccent;
-      expect(updatedSurface.tintColor, expectedAmber);
-      expect(
-        tester
-            .element(miniPlayerFinder)
-            .melodicaColors
-            .accent,
-        MelodicaColors.dark.accent,
-      );
+        final TranslucentSurface updatedSurface = tester
+            .widget<TranslucentSurface>(
+              find.descendant(
+                of: miniPlayerFinder,
+                matching: find.byType(TranslucentSurface),
+              ),
+            );
+        final Color expectedAmber = MockFixtures.paletteById('amber_dusk')
+            .primaryAccent;
+        expect(updatedSurface.tintColor, expectedAmber);
+        expect(
+          tester.element(miniPlayerFinder).melodicaColors.accent,
+          MelodicaColors.dark.accent,
+        );
 
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Downloads')),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.text('Terracotta Sky'),
-        ),
-        findsOneWidget,
-      );
-    });
+        await tester.tap(
+          find.descendant(of: navBar, matching: find.text('Downloads')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: miniPlayerFinder,
+            matching: find.text('Terracotta Sky'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
-        'tapping or swiping up opens Now Playing sheet with working controls', (
-      WidgetTester tester,
-    ) async {
-      final MockPlaybackController controller = MockPlaybackController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(MelodicaApp(playbackController: controller));
+      'tapping or swiping up opens Now Playing sheet with working controls',
+      (WidgetTester tester) async {
+        final MockPlaybackController controller = MockPlaybackController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(MelodicaApp(playbackController: controller));
 
-      final Finder miniPlayerFinder = find.byType(MiniPlayer);
+        final Finder miniPlayerFinder = find.byType(MiniPlayer);
 
-      // Tap mini-player body to open sheet.
-      await tester.tap(
-        find.descendant(
-          of: miniPlayerFinder,
-          matching: find.text('Glass Harbor'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final Finder sheetFinder = find.byType(NowPlayingSheet);
-      expect(sheetFinder, findsOneWidget);
-      expect(find.text('NOW PLAYING'), findsOneWidget);
+        // Tap mini-player body to open sheet.
+        await tester.tap(
+          find.descendant(
+            of: miniPlayerFinder,
+            matching: find.text('Glass Harbor'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final Finder sheetFinder = find.byType(NowPlayingSheet);
+        expect(sheetFinder, findsOneWidget);
+        expect(find.text('NOW PLAYING'), findsOneWidget);
 
-      // Exercise transport controls inside the Now Playing placeholder sheet.
-      await tester.tap(
-        find.descendant(
-          of: sheetFinder,
-          matching: find.byIcon(Ionicons.playSkipForward),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(controller.currentTrack?.title, 'Sodium Lights');
+        // Exercise transport controls inside the Now Playing placeholder sheet.
+        await tester.tap(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.byIcon(Ionicons.playSkipForward),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.currentTrack?.title, 'Sodium Lights');
 
-      await tester.tap(
-        find.descendant(
-          of: sheetFinder,
-          matching: find.byIcon(Ionicons.playSkipBack),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(controller.currentTrack?.title, 'Glass Harbor');
+        await tester.tap(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.byIcon(Ionicons.playSkipBack),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.currentTrack?.title, 'Glass Harbor');
 
-      await tester.tap(
-        find.descendant(
-          of: sheetFinder,
-          matching: find.byIcon(Ionicons.pause),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(controller.state.isPlaying, isFalse);
+        await tester.tap(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.byIcon(Ionicons.pause),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.state.isPlaying, isFalse);
 
-      // Close sheet.
-      await tester.tap(find.byIcon(Ionicons.chevronDown));
-      await tester.pumpAndSettle();
-      expect(sheetFinder, findsNothing);
+        // Close sheet.
+        await tester.tap(find.byIcon(Ionicons.chevronDown));
+        await tester.pumpAndSettle();
+        expect(sheetFinder, findsNothing);
 
-      // Swipe up on mini-player to open sheet.
-      await tester.drag(miniPlayerFinder, const Offset(0, -100));
-      await tester.pumpAndSettle();
-      expect(sheetFinder, findsOneWidget);
-    });
+        // Swipe up on mini-player to open sheet.
+        await tester.drag(miniPlayerFinder, const Offset(0, -100));
+        await tester.pumpAndSettle();
+        expect(sheetFinder, findsOneWidget);
+      },
+    );
 
     testWidgets('LibraryTabScreen renders empty state when tracks are empty', (
       WidgetTester tester,
@@ -452,34 +470,32 @@ void main() {
     });
 
     testWidgets(
-        'scrollable content clears mini-player at bottom so last item is never obscured',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(const MelodicaApp());
+      'scrollable content clears mini-player at bottom so last item is never obscured',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(const MelodicaApp());
 
-      await tester.tap(find.text('Songs'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Songs'));
+        await tester.pumpAndSettle();
 
-      final Track lastTrack = MockFixtures.tracks.last;
-      final Finder libraryList = find.byKey(
-        const PageStorageKey<String>('library_tab_scroll'),
-      );
+        final Track lastTrack = MockFixtures.tracks.last;
+        final Finder libraryList = find.byKey(
+          const PageStorageKey<String>('library_tab_scroll'),
+        );
 
-      await tester.scrollUntilVisible(
-        find.text(lastTrack.title),
-        300,
-        scrollable: find
-            .descendant(
-              of: libraryList,
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text(lastTrack.title),
+          300,
+          scrollable: find
+              .descendant(of: libraryList, matching: find.byType(Scrollable))
+              .first,
+        );
+        await tester.pumpAndSettle();
 
-      final Rect lastItemRect = tester.getRect(find.text(lastTrack.title));
-      final Rect miniPlayerRect = tester.getRect(find.byType(MiniPlayer));
+        final Rect lastItemRect = tester.getRect(find.text(lastTrack.title));
+        final Rect miniPlayerRect = tester.getRect(find.byType(MiniPlayer));
 
-      expect(lastItemRect.bottom, lessThanOrEqualTo(miniPlayerRect.top));
-    });
+        expect(lastItemRect.bottom, lessThanOrEqualTo(miniPlayerRect.top));
+      },
+    );
   });
 }
