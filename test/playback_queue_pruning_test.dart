@@ -145,7 +145,7 @@ void main() {
       controller.removeTrack('t2');
 
       expect(
-        controller.userPlaylists.single.trackIds,
+        controller.catalog.userPlaylists.single.trackIds,
         <String>['t1', 't3'],
       );
     });

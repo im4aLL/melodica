@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/models/persistence_failure.dart';
 import '../../core/platform/audio_engine/audio_engine_models.dart';
 import '../../features/downloads/downloads_tab_screen.dart';
 import '../../features/library/library_controller.dart';
@@ -55,6 +56,7 @@ class _MelodicaShellState extends State<MelodicaShell>
   MelodicaTab _activeTab = MelodicaTab.library;
   final ValueNotifier<bool> _activeTabCanPop = ValueNotifier<bool>(false);
   StreamSubscription<AudioPlaybackFailure>? _playbackFailureSub;
+  StreamSubscription<PersistenceFailure>? _catalogFailureSub;
 
   late final Map<MelodicaTab, GlobalKey<NavigatorState>> _navigatorKeys =
       <MelodicaTab, GlobalKey<NavigatorState>>{
@@ -91,23 +93,35 @@ class _MelodicaShellState extends State<MelodicaShell>
     }
   }
 
-  /// Listens for non-fatal playback errors and surfaces a brief snackbar.
+  /// Listens for non-fatal playback and catalog persistence errors and
+  /// surfaces a brief snackbar.
   void _attachPlaybackFailureListener() {
     unawaited(_playbackFailureSub?.cancel());
+    unawaited(_catalogFailureSub?.cancel());
     _playbackFailureSub = widget.controller.playbackFailureStream.listen((
       AudioPlaybackFailure failure,
     ) {
-      if (!mounted) {
-        return;
-      }
-
-      final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
-        context,
-      );
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(failure.message)));
+      _showFailureSnackBar(failure.message);
     });
+    _catalogFailureSub = widget.controller.catalog.failureStream.listen((
+      PersistenceFailure failure,
+    ) {
+      _showFailureSnackBar(failure.message);
+    });
+  }
+
+  /// Displays a non-fatal error [message] in the shell snackbar.
+  void _showFailureSnackBar(String message) {
+    if (!mounted) {
+      return;
+    }
+
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -137,6 +151,7 @@ class _MelodicaShellState extends State<MelodicaShell>
   @override
   void dispose() {
     unawaited(_playbackFailureSub?.cancel());
+    unawaited(_catalogFailureSub?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     _activeTabCanPop.dispose();
     super.dispose();

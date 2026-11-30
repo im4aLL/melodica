@@ -49,9 +49,11 @@ class PlaylistsTabScreen extends StatelessWidget {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
     showCreatePlaylistDialog(
       context: Navigator.of(context, rootNavigator: true).context,
-      onCreate: (String name) {
-        controller.createPlaylist(name);
-        showFloatingLibrarySnackBar(messenger, 'Created "$name"');
+      onCreate: (String name) async {
+        final Playlist? created = await controller.catalog.createPlaylist(name);
+        if (created != null) {
+          showFloatingLibrarySnackBar(messenger, 'Created "$name"');
+        }
       },
     );
   }
@@ -80,12 +82,15 @@ class PlaylistsTabScreen extends StatelessWidget {
                 showRenamePlaylistDialog(
                   context: rootContext,
                   playlist: playlist,
-                  onRename: (String newName) {
-                    controller.renamePlaylist(playlist.id, newName);
-                    showFloatingLibrarySnackBar(
-                      messenger,
-                      'Renamed playlist to "$newName"',
-                    );
+                  onRename: (String newName) async {
+                    final bool renamed = await controller.catalog
+                        .renamePlaylist(playlist.id, newName);
+                    if (renamed) {
+                      showFloatingLibrarySnackBar(
+                        messenger,
+                        'Renamed playlist to "$newName"',
+                      );
+                    }
                   },
                 );
               },
@@ -101,12 +106,15 @@ class PlaylistsTabScreen extends StatelessWidget {
                 showDeletePlaylistDialog(
                   context: rootContext,
                   playlist: playlist,
-                  onConfirmDelete: () {
-                    controller.deletePlaylist(playlist.id);
-                    showFloatingLibrarySnackBar(
-                      messenger,
-                      'Deleted "${playlist.name}"',
-                    );
+                  onConfirmDelete: () async {
+                    final bool deleted = await controller.catalog
+                        .deletePlaylist(playlist.id);
+                    if (deleted) {
+                      showFloatingLibrarySnackBar(
+                        messenger,
+                        'Deleted "${playlist.name}"',
+                      );
+                    }
                   },
                 );
               },
@@ -123,10 +131,10 @@ class PlaylistsTabScreen extends StatelessWidget {
     final double bottomInset = MelodicaShellScope.bottomInsetOf(context);
 
     return ListenableBuilder(
-      listenable: controller,
+      listenable: controller.catalog,
       builder: (BuildContext context, Widget? child) {
-        final List<Playlist> smartLists = controller.smartLists;
-        final List<Playlist> userPlaylists = controller.userPlaylists;
+        final List<Playlist> smartLists = controller.catalog.smartLists;
+        final List<Playlist> userPlaylists = controller.catalog.userPlaylists;
         final String playlistWord =
             userPlaylists.length == 1 ? 'playlist' : 'playlists';
 
@@ -193,8 +201,8 @@ class PlaylistsTabScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: MelodicaSpacing.sm),
                   ...smartLists.map((Playlist smartList) {
-                    final List<Track> tracks =
-                        controller.tracksForPlaylist(smartList);
+                    final List<Track> tracks = controller.catalog
+                        .tracksForPlaylist(smartList);
                     return Padding(
                       padding: const EdgeInsets.only(
                         bottom: MelodicaSpacing.xs,
@@ -226,8 +234,8 @@ class PlaylistsTabScreen extends StatelessWidget {
                   else
                     ...List<Widget>.generate(userPlaylists.length, (int index) {
                       final Playlist playlist = userPlaylists[index];
-                      final List<Track> tracks =
-                          controller.tracksForPlaylist(playlist);
+                      final List<Track> tracks = controller.catalog
+                          .tracksForPlaylist(playlist);
 
                       return Column(
                         mainAxisSize: MainAxisSize.min,

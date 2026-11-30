@@ -28,6 +28,57 @@ Future<void> settlePlaybackWidget(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Alternates [WidgetTester.pump] and [WidgetTester.runAsync] until [future]
+/// completes so multi-hop `sqflite_common_ffi` isolate queries finish cleanly
+/// inside `FakeAsync` widget tests without deadlocking.
+///
+/// Captures any error thrown by [future] and rethrows it after the loop so a
+/// timeout never leaves an unhandled async error behind.
+Future<void> awaitLiveWidgetFuture(
+  WidgetTester tester,
+  Future<void> future, {
+  int maxIterations = 40,
+}) async {
+  bool done = false;
+  Object? capturedError;
+  StackTrace? capturedStackTrace;
+
+  final Future<void> tracked = future.then<void>(
+    (_) {
+      done = true;
+    },
+    onError: (Object error, StackTrace stackTrace) {
+      capturedError = error;
+      capturedStackTrace = stackTrace;
+      done = true;
+    },
+  );
+
+  int iterations = 0;
+
+  while (!done && iterations < maxIterations) {
+    iterations++;
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+  }
+
+  if (!done) {
+    throw StateError(
+      'awaitLiveWidgetFuture timed out after $maxIterations iterations.',
+    );
+  }
+
+  await tracked;
+
+  if (capturedError != null) {
+    Error.throwWithStackTrace(capturedError!, capturedStackTrace!);
+  }
+
+  await tester.pumpAndSettle();
+}
+
 /// Restores the test binding to `resumed` through valid lifecycle transitions.
 void resumeFromPaused(WidgetTester tester) {
   final TestWidgetsFlutterBinding binding = tester.binding;

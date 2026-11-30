@@ -236,6 +236,10 @@ class TrackRepository {
 
   /// Performs a case-insensitive substring search across `title`, `artist`,
   /// `album_artist`, and `album`.
+  ///
+  /// Note: SQLite's built-in `LIKE` operator performs ASCII-only case folding
+  /// unless the ICU extension is loaded, so non-ASCII letters match
+  /// case-sensitively.
   Future<List<Track>> searchTracks(String query, {int? limit}) async {
     final String trimmed = query.trim();
 
@@ -255,6 +259,83 @@ class TrackRepository {
       ''',
       whereArgs: <Object?>[pattern, pattern, pattern, pattern],
       orderBy: 'title COLLATE NOCASE ASC, id ASC',
+      limit: limit,
+    );
+
+    return List<Track>.unmodifiable(rows.map(TrackSqlMapper.fromRow));
+  }
+
+  /// Returns up to [limit] tracks whose effective album artist matches [query]
+  /// using case-insensitive substring matching.
+  ///
+  /// Grouped album and song counts derived from these rows are exact up to
+  /// [limit] matching rows and truncated beyond it.
+  ///
+  /// Note: SQLite's built-in `LIKE` operator performs ASCII-only case folding.
+  Future<List<Track>> searchTracksByArtist(String query, {int? limit}) async {
+    final String trimmed = query.trim();
+
+    if (trimmed.isEmpty) {
+      return const <Track>[];
+    }
+
+    final String pattern = '%${TrackSqlMapper.escapeLikeWildcards(trimmed)}%';
+    final Database db = await _database.open();
+    final List<Map<String, Object?>> rows = await db.query(
+      MelodicaSchema.tracksTable,
+      where: r'''
+        (
+          CASE
+            WHEN TRIM(COALESCE(album_artist, '')) != '' THEN album_artist
+            WHEN TRIM(artist) != '' THEN artist
+            ELSE 'Unknown Artist'
+          END
+        ) LIKE ? ESCAPE '\'
+      ''',
+      whereArgs: <Object?>[pattern],
+      orderBy: 'title COLLATE NOCASE ASC, id ASC',
+      limit: limit,
+    );
+
+    return List<Track>.unmodifiable(rows.map(TrackSqlMapper.fromRow));
+  }
+
+  /// Returns up to [limit] non-single tracks belonging to named albums whose
+  /// title or effective album artist matches [query] using case-insensitive
+  /// substring matching.
+  ///
+  /// Grouped album track lists and counts derived from these rows are exact up
+  /// to [limit] matching rows and truncated beyond it.
+  ///
+  /// Note: SQLite's built-in `LIKE` and `LOWER` operators perform ASCII-only
+  /// case folding.
+  Future<List<Track>> searchTracksByAlbum(String query, {int? limit}) async {
+    final String trimmed = query.trim();
+
+    if (trimmed.isEmpty) {
+      return const <Track>[];
+    }
+
+    final String pattern = '%${TrackSqlMapper.escapeLikeWildcards(trimmed)}%';
+    final Database db = await _database.open();
+    final List<Map<String, Object?>> rows = await db.query(
+      MelodicaSchema.tracksTable,
+      where: r'''
+        TRIM(album) != ''
+        AND LOWER(TRIM(album)) != 'unknown album'
+        AND (
+          album LIKE ? ESCAPE '\'
+          OR (
+            CASE
+              WHEN TRIM(COALESCE(album_artist, '')) != '' THEN album_artist
+              WHEN TRIM(artist) != '' THEN artist
+              ELSE 'Unknown Artist'
+            END
+          ) LIKE ? ESCAPE '\'
+        )
+      ''',
+      whereArgs: <Object?>[pattern, pattern],
+      orderBy: 'album COLLATE NOCASE ASC, disc_number ASC, track_number ASC, title COLLATE NOCASE ASC, id ASC',
       limit: limit,
     );
 

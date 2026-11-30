@@ -5,6 +5,7 @@ import '../models/track.dart';
 import 'melodica_database.dart';
 import 'melodica_schema.dart';
 import 'playlist_tracks_dao.dart';
+import 'sqlite_in_clause.dart';
 import 'track_sql_mapper.dart';
 
 /// Typed SQLite repository for user playlists and ordered playlist track
@@ -35,6 +36,7 @@ class PlaylistRepository {
     final int timestampMs = timestamp.millisecondsSinceEpoch;
     final List<String> uniqueTrackIds = _deduplicateIds(initialTrackIds);
     final Database db = await _database.open();
+    late final List<String> persistedTrackIds;
 
     await db.transaction((Transaction txn) async {
       await txn.insert(
@@ -46,10 +48,11 @@ class PlaylistRepository {
           'updated_at': timestampMs,
         },
       );
+      persistedTrackIds = await _filterExistingTrackIds(txn, uniqueTrackIds);
       await PlaylistTracksDao.insertInitialTracks(
         txn,
         playlistId: id,
-        trackIds: uniqueTrackIds,
+        trackIds: persistedTrackIds,
         addedAtMs: timestampMs,
       );
     });
@@ -58,7 +61,7 @@ class PlaylistRepository {
       id: id,
       name: trimmed,
       kind: PlaylistKind.user,
-      trackIds: List<String>.unmodifiable(uniqueTrackIds),
+      trackIds: List<String>.unmodifiable(persistedTrackIds),
       createdAt: timestamp,
       updatedAt: timestamp,
     );
@@ -316,8 +319,9 @@ class PlaylistRepository {
     });
   }
 
-  /// Performs a case-insensitive substring search across user playlist names.
-  Future<List<Playlist>> searchPlaylists(String query) async {
+  /// Performs a case-insensitive substring search across user playlist names,
+  /// optionally capped at [limit] rows.
+  Future<List<Playlist>> searchPlaylists(String query, {int? limit}) async {
     final String trimmed = query.trim();
 
     if (trimmed.isEmpty) {
@@ -331,6 +335,7 @@ class PlaylistRepository {
       where: r"name LIKE ? ESCAPE '\'",
       whereArgs: <Object?>[pattern],
       orderBy: 'name COLLATE NOCASE ASC, id ASC',
+      limit: limit,
     );
 
     return _hydratePlaylists(db, rows);
@@ -361,6 +366,33 @@ class PlaylistRepository {
         ),
       ),
     );
+  }
+
+  /// Filters [trackIds] to IDs that currently exist in `tracks` while
+  /// preserving order so stale IDs from raced deletions do not violate the
+  /// `playlist_tracks.track_id` foreign key.
+  static Future<List<String>> _filterExistingTrackIds(
+    DatabaseExecutor executor,
+    List<String> trackIds,
+  ) async {
+    if (trackIds.isEmpty) {
+      return const <String>[];
+    }
+
+    final List<Map<String, Object?>> rows = await SqliteInClause.queryRows(
+      executor,
+      table: MelodicaSchema.tracksTable,
+      column: 'id',
+      ids: trackIds,
+      columns: const <String>['id'],
+    );
+    final Set<String> existing = <String>{
+      for (final Map<String, Object?> row in rows) row['id']! as String,
+    };
+
+    return trackIds
+        .where(existing.contains)
+        .toList(growable: false);
   }
 
   /// Checks whether a row with [playlistId] exists in `playlists`.

@@ -61,7 +61,8 @@ Future<void> showTrackOverflowSheet({
                 if (deleted) {
                   showFloatingLibrarySnackBar(
                     messenger,
-                    'Deleted "${track.title}" from device',
+                    resolvedLibraryController.lastError ??
+                        'Deleted "${track.title}" from device',
                   );
                 } else {
                   showFloatingLibrarySnackBar(
@@ -72,10 +73,12 @@ Future<void> showTrackOverflowSheet({
                 return;
               }
 
-              await controller.removeTrack(track.id);
+              final bool removed = await controller.removeTrack(track.id);
               showFloatingLibrarySnackBar(
                 messenger,
-                'Removed "${track.title}" from mock library',
+                removed
+                    ? 'Removed "${track.title}" from mock library'
+                    : 'Could not remove "${track.title}" from mock library',
               );
             },
           );
@@ -181,9 +184,17 @@ class _TrackOverflowContent extends StatelessWidget {
           icon: latestTrack.isFavorite ? Ionicons.heart : Ionicons.heartOutline,
           label: latestTrack.isFavorite ? 'Unfavorite' : 'Favorite',
           iconColor: latestTrack.isFavorite ? colors.accent : null,
-          onTap: () {
-            final bool nowFavorite = controller.toggleFavorite(latestTrack.id);
-            Navigator.of(context).pop();
+          onTap: () async {
+            final NavigatorState navigator = Navigator.of(context);
+            final bool? nowFavorite = await controller.catalog.toggleFavorite(
+              latestTrack.id,
+            );
+            if (navigator.canPop()) {
+              navigator.pop();
+            }
+            if (nowFavorite == null) {
+              return;
+            }
             onShowMessage(
               nowFavorite
                   ? 'Added "${latestTrack.title}" to Favorites'

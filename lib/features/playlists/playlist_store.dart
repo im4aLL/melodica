@@ -1,8 +1,9 @@
 import '../../core/fixtures/mock_fixtures.dart';
 import '../../core/models/playlist.dart';
 import '../../core/models/track.dart';
+import 'smart_lists_query_service.dart';
 
-/// In-memory store managing user playlists and dynamic smart lists for Phase 1.
+/// In-memory store managing user playlists and fallback fixture smart lists.
 class PlaylistStore {
   /// Creates a [PlaylistStore] seeded with [initialPlaylists] or
   /// [MockFixtures.playlists] user entries.
@@ -12,9 +13,6 @@ class PlaylistStore {
           (initialPlaylists ?? MockFixtures.playlists)
               .where((Playlist item) => item.kind == PlaylistKind.user),
         );
-
-  /// Maximum number of tracks surfaced in automatic recency smart lists.
-  static const int _smartListLimit = 10;
 
   final List<Playlist> _userPlaylists;
   int _nextIdCounter = 1;
@@ -32,70 +30,72 @@ class PlaylistStore {
       );
   }
 
-  /// Builds the 3 pinned smart lists derived from [tracks].
+  /// Builds the 3 pinned smart lists derived from [tracks] using the same
+  /// recency limit and ordering rules as [SmartListsQueryService].
   List<Playlist> buildSmartLists(List<Track> tracks) {
-    final DateTime anchor = DateTime(2026, 11, 29);
+    final DateTime anchor = SmartListsQueryService.systemAnchor;
 
-    final List<String> favoriteIds = tracks
+    final List<Track> sortedFavorites = tracks
         .where((Track item) => item.isFavorite)
+        .toList(growable: false)
+      ..sort(_compareTitleThenId);
+    final List<String> favoriteIds = sortedFavorites
         .map((Track item) => item.id)
         .toList(growable: false);
 
     final List<Track> sortedAdded = List<Track>.of(tracks)
-      ..sort((Track a, Track b) => b.dateAdded.compareTo(a.dateAdded));
+      ..sort((Track a, Track b) {
+        final int dateCompare = b.dateAdded.compareTo(a.dateAdded);
+        return dateCompare != 0 ? dateCompare : _compareTitleThenId(a, b);
+      });
     final List<String> recentAddedIds = sortedAdded
-        .take(_smartListLimit)
+        .take(SmartListsQueryService.defaultRecencyLimit)
         .map((Track item) => item.id)
         .toList(growable: false);
 
     final List<Track> sortedPlayed = tracks
         .where((Track item) => item.lastPlayedAt != null)
         .toList(growable: true)
-      ..sort(
-        (Track a, Track b) => b.lastPlayedAt!.compareTo(a.lastPlayedAt!),
-      );
+      ..sort((Track a, Track b) {
+        final int playCompare = b.lastPlayedAt!.compareTo(a.lastPlayedAt!);
+        return playCompare != 0 ? playCompare : _compareTitleThenId(a, b);
+      });
     final List<String> recentPlayedIds = sortedPlayed
-        .take(_smartListLimit)
+        .take(SmartListsQueryService.defaultRecencyLimit)
         .map((Track item) => item.id)
         .toList(growable: false);
 
     return List<Playlist>.unmodifiable(<Playlist>[
       Playlist(
-        id: 'pl_favorites',
+        id: SmartListsSnapshot.favoritesId,
         name: 'Favorites',
         kind: PlaylistKind.favorites,
         trackIds: List<String>.unmodifiable(favoriteIds),
-        createdAt: DateTime(2026, 11, 1),
+        createdAt: anchor,
         updatedAt: anchor,
       ),
       Playlist(
-        id: 'pl_recent_added',
+        id: SmartListsSnapshot.recentlyAddedId,
         name: 'Recently Added',
         kind: PlaylistKind.recentlyAdded,
         trackIds: List<String>.unmodifiable(recentAddedIds),
-        createdAt: DateTime(2026, 11, 1),
+        createdAt: anchor,
         updatedAt: anchor,
       ),
       Playlist(
-        id: 'pl_recent_played',
+        id: SmartListsSnapshot.recentlyPlayedId,
         name: 'Recently Played',
         kind: PlaylistKind.recentlyPlayed,
         trackIds: List<String>.unmodifiable(recentPlayedIds),
-        createdAt: DateTime(2026, 11, 1),
+        createdAt: anchor,
         updatedAt: anchor,
       ),
     ]);
   }
 
-  /// Resolves the live [Playlist] snapshot for [playlistId] from [tracks],
-  /// returning `null` if a user playlist was deleted.
-  Playlist? findById(String playlistId, List<Track> tracks) {
-    for (final Playlist smart in buildSmartLists(tracks)) {
-      if (smart.id == playlistId) {
-        return smart;
-      }
-    }
-
+  /// Looks up a user playlist directly by [playlistId] without building smart
+  /// lists, returning `null` if absent.
+  Playlist? findUserPlaylistById(String playlistId) {
     for (final Playlist userPlaylist in _userPlaylists) {
       if (userPlaylist.id == playlistId) {
         return userPlaylist;
@@ -105,20 +105,25 @@ class PlaylistStore {
     return null;
   }
 
-  /// Resolves ordered [Track] instances belonging to [playlist] from [tracks].
-  List<Track> tracksForPlaylist(Playlist playlist, List<Track> tracks) {
-    final Map<String, Track> byId = <String, Track>{
-      for (final Track track in tracks) track.id: track,
-    };
+  /// Replaces a single user playlist matching [playlist.id] in place, or
+  /// inserts it at [insertIndex] when absent (used for targeted rollback).
+  void upsertUserPlaylist(Playlist playlist, {int? insertIndex}) {
+    final int existingIndex = _indexOfUserPlaylist(playlist.id);
 
-    final Playlist? live = findById(playlist.id, tracks);
-    final List<String> ids = live?.trackIds ?? playlist.trackIds;
+    if (existingIndex >= 0) {
+      _userPlaylists[existingIndex] = playlist;
+      return;
+    }
 
-    return ids
-        .map((String id) => byId[id])
-        .whereType<Track>()
-        .toList(growable: false);
+    final int targetIndex = (insertIndex ?? _userPlaylists.length).clamp(
+      0,
+      _userPlaylists.length,
+    );
+    _userPlaylists.insert(targetIndex, playlist);
   }
+
+  /// Returns the zero-based display index of [playlistId], or `-1` if absent.
+  int indexOfUserPlaylist(String playlistId) => _indexOfUserPlaylist(playlistId);
 
   /// Creates a new user playlist with [name] and optional [initialTrackIds].
   ///
@@ -176,35 +181,26 @@ class PlaylistStore {
   }
 
   /// Reorders a track inside user playlist [playlistId] from [oldIndex] to
-  /// [newIndex], following Flutter's `ReorderableListView.onReorderItem`
-  /// contract (or adjusting when [adjustForReorderable] is true).
-  bool reorderTracks(
-    String playlistId,
-    int oldIndex,
-    int newIndex, {
-    bool adjustForReorderable = false,
-  }) {
+  /// [newIndex], matching Flutter's `ReorderableListView.onReorderItem`
+  /// contract where [newIndex] is already the final target index.
+  bool reorderTracks(String playlistId, int oldIndex, int newIndex) {
     final int index = _indexOfUserPlaylist(playlistId);
     if (index < 0) {
       return false;
     }
 
     final List<String> updated = List<String>.of(_userPlaylists[index].trackIds);
-    int targetIndex = newIndex;
-    if (adjustForReorderable && oldIndex < targetIndex) {
-      targetIndex -= 1;
-    }
 
     if (oldIndex < 0 ||
         oldIndex >= updated.length ||
-        targetIndex < 0 ||
-        targetIndex >= updated.length ||
-        oldIndex == targetIndex) {
+        newIndex < 0 ||
+        newIndex >= updated.length ||
+        oldIndex == newIndex) {
       return false;
     }
 
     final String movedId = updated.removeAt(oldIndex);
-    updated.insert(targetIndex, movedId);
+    updated.insert(newIndex, movedId);
 
     _userPlaylists[index] = _userPlaylists[index].copyWith(
       trackIds: List<String>.unmodifiable(updated),
@@ -283,6 +279,14 @@ class PlaylistStore {
         updatedAt: DateTime.now(),
       );
     }
+  }
+
+  /// Compares tracks case-insensitively by title, then by ID.
+  static int _compareTitleThenId(Track a, Track b) {
+    final int titleCompare = a.title.toLowerCase().compareTo(
+      b.title.toLowerCase(),
+    );
+    return titleCompare != 0 ? titleCompare : a.id.compareTo(b.id);
   }
 
   /// Returns the index of [playlistId] in [_userPlaylists], or `-1` if absent.

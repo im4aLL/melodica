@@ -883,8 +883,8 @@ void main() {
         );
 
         // Create an in-memory user playlist, then switch sort order.
-        playbackController.createPlaylist('Roadtrip');
-        expect(playbackController.userPlaylists.length, 1);
+        await playbackController.catalog.createPlaylist('Roadtrip');
+        expect(playbackController.catalog.userPlaylists.length, 1);
 
         await libraryController.loadTracks(
           sortOrder: SongSortOrder.recentlyAdded,
@@ -893,15 +893,18 @@ void main() {
           playbackController.tracks.map((Track t) => t.title).toList(),
           <String>['Zebra', 'Alpha'],
         );
-        expect(playbackController.userPlaylists.length, 1);
-        expect(playbackController.userPlaylists.first.name, 'Roadtrip');
+        expect(playbackController.catalog.userPlaylists.length, 1);
+        expect(
+          playbackController.catalog.userPlaylists.first.name,
+          'Roadtrip',
+        );
 
         await libraryController.loadTracks(sortOrder: SongSortOrder.artist);
         expect(
           playbackController.tracks.map((Track t) => t.artist).toList(),
           <String>['Beta', 'Charlie'],
         );
-        expect(playbackController.userPlaylists.length, 1);
+        expect(playbackController.catalog.userPlaylists.length, 1);
 
         libraryController.dispose();
         playbackController.dispose();

@@ -122,7 +122,7 @@ void main() {
 
   group('MockPlaybackController library actions', () {
     test('playNext, addToQueue, toggleFavorite, playShuffled, and removeTrack',
-        () {
+        () async {
       final MockPlaybackController controller = MockPlaybackController();
       addTearDown(controller.dispose);
 
@@ -145,7 +145,7 @@ void main() {
       controller.addToQueue(terracotta);
       expect(controller.state.queueTrackIds.contains('trk_05'), isTrue);
 
-      final bool toggled = controller.toggleFavorite('trk_02');
+      final bool? toggled = await controller.catalog.toggleFavorite('trk_02');
       expect(toggled, isTrue);
       expect(
         controller.tracks

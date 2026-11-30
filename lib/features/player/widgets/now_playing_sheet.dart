@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -397,11 +398,14 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                   onToggleFavorite:
                                                       track == null
                                                           ? null
-                                                          : () => widget
-                                                              .controller
-                                                              .toggleFavorite(
-                                                                track.id,
-                                                              ),
+                                                          : () => unawaited(
+                                                              widget
+                                                                  .controller
+                                                                  .catalog
+                                                                  .toggleFavorite(
+                                                                    track.id,
+                                                                  ),
+                                                            ),
                                                 ),
                                                 const SizedBox(
                                                   height: MelodicaSpacing.md,

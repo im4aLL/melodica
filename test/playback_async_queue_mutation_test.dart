@@ -214,14 +214,16 @@ void main() {
         tracks[0],
       );
 
-      // The device file and SQLite row were deleted, so `deleteTrackFromDevice`
-      // reports true even though playback removal returned false. This test
-      // documents that production return contract rather than changing lib.
+      // The device file and SQLite row were deleted; even when engine queue
+      // removal fails, the catalog reloads from SQLite so no phantom track
+      // remains in `controller.tracks`, while `lastError` records the queue
+      // deferral message.
       expect(deleted, isTrue);
+      expect(libraryController.lastError, isNotNull);
       expect(await trackRepository.getTrackById('t1'), isNull);
       expect(
         controller.tracks.map((Track track) => track.id),
-        <String>['t1', 't2', 't3'],
+        <String>['t2', 't3'],
       );
       expect(controller.currentTrack?.id, 't1');
       expect(controller.state.currentTrackId, 't1');

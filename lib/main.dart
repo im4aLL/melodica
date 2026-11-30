@@ -49,6 +49,7 @@ Future<void> main() async {
 
   final MockPlaybackController playbackController = MockPlaybackController.live(
     trackRepository: trackRepository,
+    playlistRepository: playlistRepository,
     playbackStateRepository: playbackStateRepository,
     audioSessionController: audioSessionController,
   );

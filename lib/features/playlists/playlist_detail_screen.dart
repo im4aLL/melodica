@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -61,12 +63,15 @@ class PlaylistDetailScreen extends StatelessWidget {
                 showRenamePlaylistDialog(
                   context: Navigator.of(context, rootNavigator: true).context,
                   playlist: playlist,
-                  onRename: (String newName) {
-                    controller.renamePlaylist(playlist.id, newName);
-                    showFloatingLibrarySnackBar(
-                      messenger,
-                      'Renamed playlist to "$newName"',
-                    );
+                  onRename: (String newName) async {
+                    final bool renamed = await controller.catalog
+                        .renamePlaylist(playlist.id, newName);
+                    if (renamed) {
+                      showFloatingLibrarySnackBar(
+                        messenger,
+                        'Renamed playlist to "$newName"',
+                      );
+                    }
                   },
                 );
               },
@@ -82,14 +87,17 @@ class PlaylistDetailScreen extends StatelessWidget {
                 showDeletePlaylistDialog(
                   context: Navigator.of(context, rootNavigator: true).context,
                   playlist: playlist,
-                  onConfirmDelete: () {
-                    controller.deletePlaylist(playlist.id);
-                    showFloatingLibrarySnackBar(
-                      messenger,
-                      'Deleted "${playlist.name}"',
-                    );
-                    if (navigator.canPop()) {
-                      navigator.pop();
+                  onConfirmDelete: () async {
+                    final bool deleted = await controller.catalog
+                        .deletePlaylist(playlist.id);
+                    if (deleted) {
+                      showFloatingLibrarySnackBar(
+                        messenger,
+                        'Deleted "${playlist.name}"',
+                      );
+                      if (navigator.canPop()) {
+                        navigator.pop();
+                      }
                     }
                   },
                 );
@@ -111,12 +119,16 @@ class PlaylistDetailScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: controller,
         builder: (BuildContext context, Widget? child) {
-          final Playlist? playlist = controller.findPlaylistById(playlistId);
+          final Playlist? playlist = controller.catalog.findPlaylistById(
+            playlistId,
+          );
           if (playlist == null) {
             return const SizedBox.shrink();
           }
 
-          final List<Track> tracks = controller.tracksForPlaylist(playlist);
+          final List<Track> tracks = controller.catalog.tracksForPlaylist(
+            playlist,
+          );
           final String trackWord = tracks.length == 1 ? 'track' : 'tracks';
           final String? activeTrackId = controller.currentTrack?.id;
           final bool isSmart = playlist.isSmartList;
@@ -453,7 +465,13 @@ class _UserPlaylistReorderableView extends StatelessWidget {
         );
       },
       onReorderItem: (int oldIndex, int newIndex) {
-        controller.reorderPlaylistTracks(playlist.id, oldIndex, newIndex);
+        unawaited(
+          controller.catalog.reorderPlaylistTracks(
+            playlist.id,
+            oldIndex,
+            newIndex,
+          ),
+        );
       },
       itemBuilder: (BuildContext context, int index) {
         final Track track = tracks[index];
@@ -520,12 +538,15 @@ class _UserPlaylistReorderableView extends StatelessWidget {
                   const SizedBox(width: MelodicaSpacing.xs),
                   PressableScale(
                     semanticLabel: 'Remove ${track.title} from playlist',
-                    onTap: () {
-                      controller.removeTrackFromPlaylist(playlist.id, track.id);
-                      showFloatingLibrarySnackBar(
-                        messenger,
-                        'Removed "${track.title}" from ${playlist.name}',
-                      );
+                    onTap: () async {
+                      final bool removed = await controller.catalog
+                          .removeTrackFromPlaylist(playlist.id, track.id);
+                      if (removed) {
+                        showFloatingLibrarySnackBar(
+                          messenger,
+                          'Removed "${track.title}" from ${playlist.name}',
+                        );
+                      }
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(MelodicaSpacing.xs),

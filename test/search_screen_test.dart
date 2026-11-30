@@ -36,7 +36,7 @@ void main() {
         SearchCatalog.search(
           query: '',
           tracks: controller.tracks,
-          playlists: controller.playlists,
+          playlists: controller.catalog.playlists,
         ).isEmpty,
         isTrue,
       );
@@ -44,7 +44,7 @@ void main() {
         SearchCatalog.search(
           query: '   ',
           tracks: controller.tracks,
-          playlists: controller.playlists,
+          playlists: controller.catalog.playlists,
         ).isEmpty,
         isTrue,
       );
@@ -56,7 +56,7 @@ void main() {
       final SearchResults results = SearchCatalog.search(
         query: 'nOrThErN',
         tracks: controller.tracks,
-        playlists: controller.playlists,
+        playlists: controller.catalog.playlists,
       );
 
       expect(results.songs, isNotEmpty);
@@ -75,7 +75,7 @@ void main() {
       final SearchResults recentResults = SearchCatalog.search(
         query: 'recent',
         tracks: controller.tracks,
-        playlists: controller.playlists,
+        playlists: controller.catalog.playlists,
       );
       expect(
         recentResults.playlists.map((Playlist p) => p.name),
@@ -85,7 +85,7 @@ void main() {
       final SearchResults userResults = SearchCatalog.search(
         query: 'late night',
         tracks: controller.tracks,
-        playlists: controller.playlists,
+        playlists: controller.catalog.playlists,
       );
       expect(
         userResults.playlists.map((Playlist p) => p.name),
@@ -101,7 +101,7 @@ void main() {
         final SearchResults results = SearchCatalog.search(
           query: 'Soren Vale',
           tracks: controller.tracks,
-          playlists: controller.playlists,
+          playlists: controller.catalog.playlists,
         );
 
         expect(results.songs.map((track) => track.id), <String>['trk_03']);
@@ -115,7 +115,7 @@ void main() {
       final SearchResults results = SearchCatalog.search(
         query: 'Mateo',
         tracks: controller.tracks,
-        playlists: controller.playlists,
+        playlists: controller.catalog.playlists,
       );
 
       expect(
@@ -130,7 +130,7 @@ void main() {
       final SearchResults results = SearchCatalog.search(
         query: 'Unknown Album',
         tracks: controller.tracks,
-        playlists: controller.playlists,
+        playlists: controller.catalog.playlists,
       );
 
       expect(results.songs, isNotEmpty);

@@ -181,14 +181,34 @@ class LibraryController extends ChangeNotifier {
         return false;
       }
 
+      final bool existedInPlayback = _playbackController.tracks.any(
+        (Track item) => item.id == track.id,
+      );
       final bool removedFromPlayback = await _playbackController.removeTrack(
         track.id,
       );
 
-      if (removedFromPlayback) {
-        await _loadPlaylistsIntoController();
+      await _playbackController.flushPendingWrites();
+
+      if (existedInPlayback && !removedFromPlayback) {
+        final List<Track> tracks = await _trackRepository.getAllTracks();
+        final List<Playlist> playlists =
+            await _playlistRepository.getAllPlaylists();
+        _playbackController.catalog.replaceCatalog(
+          tracks: tracks,
+          playlists: playlists,
+        );
+        if (_playbackController.state.currentTrackId == track.id) {
+          _playbackController.catalog.retainDetachedActiveTrack(track);
+        }
+        _lastError =
+            'Deleted "${track.title}" from device; playback queue will update on next start.';
+        _safeNotify();
+        return true;
       }
 
+      await _loadPlaylistsIntoController();
+      _lastError = null;
       _safeNotify();
       return true;
     } catch (error) {
@@ -211,6 +231,12 @@ class LibraryController extends ChangeNotifier {
     };
 
     try {
+      await _playbackController.flushPendingWrites();
+
+      if (_disposed || requestEpoch != _loadTracksEpoch) {
+        return;
+      }
+
       final List<Track> tracks =
           await _trackRepository.getAllTracks(sortOrder: sqlOrder);
 
@@ -244,6 +270,7 @@ class LibraryController extends ChangeNotifier {
       _safeNotify();
 
       final LibrarySyncResult result = await _syncService.sync();
+      await _playbackController.flushPendingWrites();
       final List<Playlist> playlists =
           await _playlistRepository.getAllPlaylists();
 

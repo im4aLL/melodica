@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../core/database/playback_state_repository.dart';
+import '../../core/database/playlist_repository.dart';
 import '../../core/database/track_repository.dart';
 import '../../core/fixtures/mock_fixtures.dart';
 import '../../core/models/album_palette.dart';
@@ -13,12 +14,14 @@ import '../../core/models/track.dart';
 import '../../core/platform/audio_engine/audio_engine_models.dart';
 import '../../core/platform/audio_engine/audio_session_controller.dart';
 import '../../core/platform/audio_engine/melodica_audio_handler.dart';
-import '../playlists/playlist_store.dart';
+import '../library/library_catalog_controller.dart';
 import 'playback_engine_bridge.dart';
 import 'playback_restore_planner.dart';
 import 'playback_state_persistence_coordinator.dart';
 
-/// Playback and library state controller for Melodica's player UI.
+/// Playback transport and queue controller for Melodica's player UI, delegating
+/// catalog state (tracks, playlists, smart lists, favorites, and search) to
+/// [LibraryCatalogController].
 ///
 /// Use [MockPlaybackController.live] in production to bind an
 /// [AudioSessionController] with empty initial state (no fixture defaults).
@@ -32,18 +35,27 @@ class MockPlaybackController extends ChangeNotifier {
   /// Creates a [MockPlaybackController] seeded with [tracks], [playlists], and
   /// [initialState] for tests or explicit state injection.
   MockPlaybackController({
+    LibraryCatalogController? catalog,
     List<Track>? tracks,
     List<Playlist>? playlists,
     PlaybackQueueState initialState = MockFixtures.initialPlaybackState,
-    this._trackRepository,
+    TrackRepository? trackRepository,
+    PlaylistRepository? playlistRepository,
     PlaybackStateRepository? playbackStateRepository,
     this._audioSessionController,
     Duration positionSaveInterval =
         PlaybackStatePersistenceCoordinator.defaultPositionSaveInterval,
     DateTime Function()? clock,
-  }) : _tracks = List<Track>.of(tracks ?? MockFixtures.tracks),
-       _playlistStore = PlaylistStore(initialPlaylists: playlists),
-       _clock = clock ?? DateTime.now,
+  }) : _ownsCatalog = catalog == null,
+       _catalog =
+           catalog ??
+           LibraryCatalogController(
+             tracks: tracks ?? MockFixtures.tracks,
+             playlists: playlists,
+             trackRepository: trackRepository,
+             playlistRepository: playlistRepository,
+             clock: clock,
+           ),
        _state = initialState,
        _persistenceCoordinator = playbackStateRepository != null
            ? PlaybackStatePersistenceCoordinator(
@@ -52,6 +64,7 @@ class MockPlaybackController extends ChangeNotifier {
                clock: clock,
              )
            : null {
+    _catalog.addListener(_handleCatalogChanged);
     _initEngineBridge();
   }
 
@@ -60,16 +73,25 @@ class MockPlaybackController extends ChangeNotifier {
   /// fixture defaults.
   MockPlaybackController.live({
     required AudioSessionController this._audioSessionController,
-    required TrackRepository this._trackRepository,
+    required TrackRepository trackRepository,
+    LibraryCatalogController? catalog,
+    PlaylistRepository? playlistRepository,
     PlaybackStateRepository? playbackStateRepository,
     List<Track> tracks = const <Track>[],
     List<Playlist> playlists = const <Playlist>[],
     Duration positionSaveInterval =
         PlaybackStatePersistenceCoordinator.defaultPositionSaveInterval,
     DateTime Function()? clock,
-  }) : _tracks = List<Track>.of(tracks),
-       _playlistStore = PlaylistStore(initialPlaylists: playlists),
-       _clock = clock ?? DateTime.now,
+  }) : _ownsCatalog = catalog == null,
+       _catalog =
+           catalog ??
+           LibraryCatalogController(
+             tracks: tracks,
+             playlists: playlists,
+             trackRepository: trackRepository,
+             playlistRepository: playlistRepository,
+             clock: clock,
+           ),
        _state = const PlaybackQueueState(
          currentTrackId: null,
          queueTrackIds: <String>[],
@@ -85,37 +107,29 @@ class MockPlaybackController extends ChangeNotifier {
                clock: clock,
              )
            : null {
+    _catalog.addListener(_handleCatalogChanged);
     _initEngineBridge();
   }
 
-  final List<Track> _tracks;
-  final PlaylistStore _playlistStore;
-  final TrackRepository? _trackRepository;
+  final LibraryCatalogController _catalog;
+  final bool _ownsCatalog;
   final AudioSessionController? _audioSessionController;
-  final DateTime Function() _clock;
   final Set<String> _pendingRemovalIds = <String>{};
   PlaybackQueueState _state;
   PlaybackEngineBridge? _engineBridge;
   final PlaybackStatePersistenceCoordinator? _persistenceCoordinator;
-  Future<void> _historyWriteChain = Future<void>.value();
+
+  /// Collaborator owning local tracks, playlists, smart lists, favorites, and
+  /// live SQLite search.
+  LibraryCatalogController get catalog => _catalog;
 
   /// Stream of recoverable playback failures from the attached audio engine.
   Stream<AudioPlaybackFailure> get playbackFailureStream =>
       _engineBridge?.playbackFailureStream ??
       const Stream<AudioPlaybackFailure>.empty();
 
-  /// All available mock tracks known to the controller.
-  List<Track> get tracks => List<Track>.unmodifiable(_tracks);
-
-  /// Dynamic smart lists derived from [tracks].
-  List<Playlist> get smartLists => _playlistStore.buildSmartLists(_tracks);
-
-  /// User-created playlists in display order.
-  List<Playlist> get userPlaylists => _playlistStore.userPlaylists;
-
-  /// Combined smart lists and user playlists.
-  List<Playlist> get playlists =>
-      List<Playlist>.unmodifiable(<Playlist>[...smartLists, ...userPlaylists]);
+  /// All available tracks known to the controller.
+  List<Track> get tracks => _catalog.tracks;
 
   /// Current immutable snapshot of the playback queue and transport state.
   PlaybackQueueState get state => _state;
@@ -128,13 +142,7 @@ class MockPlaybackController extends ChangeNotifier {
       return null;
     }
 
-    for (final Track track in _tracks) {
-      if (track.id == trackId) {
-        return track;
-      }
-    }
-
-    return null;
+    return _catalog.findTrackById(trackId);
   }
 
   /// Returns the [AlbumPalette] associated with [currentTrack], falling back
@@ -200,14 +208,15 @@ class MockPlaybackController extends ChangeNotifier {
     if (_engineBridge != null) {
       _engineBridge!.togglePlayPause(
         currentState: _state,
-        fallbackTracks: _tracks,
+        fallbackTracks: _catalog.tracks,
       );
       return;
     }
 
     if (currentTrack == null) {
-      if (_tracks.isNotEmpty) {
-        playTrack(_tracks.first, queue: _tracks);
+      final List<Track> allTracks = _catalog.tracks;
+      if (allTracks.isNotEmpty) {
+        playTrack(allTracks.first, queue: allTracks);
       }
 
       return;
@@ -248,7 +257,10 @@ class MockPlaybackController extends ChangeNotifier {
   /// Advances to the next track in the active queue, wrapping to the start.
   void nextTrack() {
     if (_engineBridge != null) {
-      _engineBridge!.nextTrack(currentState: _state, fallbackTracks: _tracks);
+      _engineBridge!.nextTrack(
+        currentState: _state,
+        fallbackTracks: _catalog.tracks,
+      );
       return;
     }
 
@@ -283,7 +295,7 @@ class MockPlaybackController extends ChangeNotifier {
     if (_engineBridge != null) {
       _engineBridge!.previousTrack(
         currentState: _state,
-        fallbackTracks: _tracks,
+        fallbackTracks: _catalog.tracks,
       );
       return;
     }
@@ -454,59 +466,9 @@ class MockPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Toggles the favorite flag for [trackId] in the in-memory track list.
-  bool toggleFavorite(String trackId) {
-    final int index = _tracks.indexWhere((Track item) => item.id == trackId);
-    if (index < 0) {
-      return false;
-    }
-
-    final Track updated = _tracks[index].copyWith(
-      isFavorite: !_tracks[index].isFavorite,
-    );
-    _tracks[index] = updated;
-    final TrackRepository? repository = _trackRepository;
-
-    if (repository != null) {
-      unawaited(
-        repository.setFavorite(trackId, isFavorite: updated.isFavorite).catchError(
-          (Object error, StackTrace stackTrace) {
-            debugPrint('Failed to persist favorite for $trackId: $error');
-            debugPrintStack(stackTrace: stackTrace);
-            return false;
-          },
-        ),
-      );
-    }
-
-    notifyListeners();
-    return updated.isFavorite;
-  }
-
   /// Updates in-memory playback counters and persists to SQLite when wired.
   void _recordTrackPlayback(String trackId) {
-    final DateTime now = _clock();
-    final int index = _tracks.indexWhere((Track item) => item.id == trackId);
-
-    if (index >= 0) {
-      _tracks[index] = _tracks[index].copyWith(
-        lastPlayedAt: now,
-        playCount: _tracks[index].playCount + 1,
-      );
-    }
-
-    final TrackRepository? repository = _trackRepository;
-
-    if (repository != null) {
-      _historyWriteChain = _historyWriteChain.then((_) async {
-        try {
-          await repository.recordPlayback(trackId, playedAt: now);
-        } catch (error, stackTrace) {
-          debugPrint('Failed to persist playback history for $trackId: $error');
-          debugPrintStack(stackTrace: stackTrace);
-        }
-      });
-    }
+    _catalog.recordTrackPlayback(trackId);
   }
 
   /// Replaces the controller's in-memory tracks (and optionally [playlists])
@@ -523,15 +485,9 @@ class MockPlaybackController extends ChangeNotifier {
   }) {
     final Track? activeTrackBeforeReplace = currentTrack;
 
-    _tracks
-      ..clear()
-      ..addAll(tracks);
+    _catalog.replaceCatalog(tracks: tracks, playlists: playlists);
 
-    if (playlists != null) {
-      _playlistStore.replaceAll(playlists);
-    }
-
-    final Set<String> validIds = _tracks.map((Track t) => t.id).toSet();
+    final Set<String> validIds = _catalog.tracks.map((Track t) => t.id).toSet();
 
     if (_engineBridge != null) {
       final List<String> missingIds = <String>[];
@@ -556,7 +512,7 @@ class MockPlaybackController extends ChangeNotifier {
         if (activeTrackBeforeReplace != null &&
             missingIds.contains(activeTrackBeforeReplace.id) &&
             !validIds.contains(activeTrackBeforeReplace.id)) {
-          _tracks.add(activeTrackBeforeReplace);
+          _catalog.retainTransientTrack(activeTrackBeforeReplace);
           retainedActiveId = activeTrackBeforeReplace.id;
         }
 
@@ -620,12 +576,12 @@ class MockPlaybackController extends ChangeNotifier {
   /// `true` when the track was removed.
   ///
   /// When bound to a live [AudioSessionController], awaits engine queue removal
-  /// before mutating [_tracks] so [currentTrack] never flickers to `null` and
+  /// before mutating [_catalog] so [currentTrack] never flickers to `null` and
   /// concurrent sync/playlist reloads cannot double-remove another track. If
-  /// the engine removal fails, leaves [_tracks] and [_playlistStore] unchanged
-  /// and returns `false` so UI state stays coherent with active audio.
+  /// the engine removal fails, leaves [_catalog] unchanged and returns `false`
+  /// so UI state stays coherent with active audio.
   Future<bool> removeTrack(String trackId) async {
-    final bool existsInLibrary = _tracks.any((Track item) => item.id == trackId);
+    final bool existsInLibrary = _catalog.findTrackById(trackId) != null;
 
     if (!existsInLibrary) {
       return false;
@@ -649,14 +605,11 @@ class MockPlaybackController extends ChangeNotifier {
         }
       }
 
-      _tracks.removeWhere((Track item) => item.id == trackId);
-      _playlistStore.removeTrackFromAll(trackId);
-      notifyListeners();
+      _catalog.removeTrackFromMemory(trackId);
       return true;
     }
 
-    _tracks.removeWhere((Track item) => item.id == trackId);
-    _playlistStore.removeTrackFromAll(trackId);
+    _catalog.removeTrackFromMemory(trackId);
 
     final int removedQueueIndex = _state.queueTrackIds.indexOf(trackId);
     final List<String> nextQueue = _state.queueTrackIds
@@ -898,67 +851,6 @@ class MockPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resolves the live [Playlist] snapshot for [playlistId], or `null` if
-  /// not found.
-  Playlist? findPlaylistById(String playlistId) {
-    return _playlistStore.findById(playlistId, _tracks);
-  }
-
-  /// Resolves the ordered [Track] instances belonging to [playlist].
-  List<Track> tracksForPlaylist(Playlist playlist) {
-    return _playlistStore.tracksForPlaylist(playlist, _tracks);
-  }
-
-  /// Creates a new user playlist named [name] and notifies listeners.
-  Playlist createPlaylist(
-    String name, {
-    List<String> initialTrackIds = const <String>[],
-  }) {
-    final Playlist created = _playlistStore.createPlaylist(
-      name,
-      initialTrackIds: initialTrackIds,
-    );
-    notifyListeners();
-    return created;
-  }
-
-  /// Renames user playlist [playlistId] to [newName] and notifies listeners.
-  void renamePlaylist(String playlistId, String newName) {
-    if (_playlistStore.renamePlaylist(playlistId, newName)) {
-      notifyListeners();
-    }
-  }
-
-  /// Deletes user playlist [playlistId] and notifies listeners.
-  void deletePlaylist(String playlistId) {
-    if (_playlistStore.deletePlaylist(playlistId)) {
-      notifyListeners();
-    }
-  }
-
-  /// Reorders a track inside user playlist [playlistId] from [oldIndex] to
-  /// [newIndex] and notifies listeners.
-  void reorderPlaylistTracks(String playlistId, int oldIndex, int newIndex) {
-    if (_playlistStore.reorderTracks(playlistId, oldIndex, newIndex)) {
-      notifyListeners();
-    }
-  }
-
-  /// Removes [trackId] from user playlist [playlistId] and notifies listeners.
-  void removeTrackFromPlaylist(String playlistId, String trackId) {
-    if (_playlistStore.removeTrackFromPlaylist(playlistId, trackId)) {
-      notifyListeners();
-    }
-  }
-
-  /// Updates [trackId] membership across all user playlists to match
-  /// [selectedPlaylistIds] and notifies listeners.
-  void setTrackPlaylists(String trackId, Set<String> selectedPlaylistIds) {
-    if (_playlistStore.setTrackPlaylists(trackId, selectedPlaylistIds)) {
-      notifyListeners();
-    }
-  }
-
   /// Restores the last persisted playback snapshot on app cold start when
   /// [playbackStateRepository] is wired, silently dropping any tracks that were
   /// externally deleted from `Music/Melodica/`.
@@ -974,7 +866,7 @@ class MockPlaybackController extends ChangeNotifier {
 
     return coordinator.restore(
       currentState: _state,
-      resolveTracks: _resolveTracksForRestore,
+      resolveTracks: _catalog.resolveTracksForRestore,
       applyRestored: _applyRestoredPlan,
     );
   }
@@ -992,18 +884,27 @@ class MockPlaybackController extends ChangeNotifier {
     return coordinator.persistNow(_state);
   }
 
-  /// Waits for all queued playback-state and play-history SQLite writes to
-  /// finish.
+  /// Waits for all queued playback-state, play-history, favorite, playlist,
+  /// smart-list, and search SQLite operations to finish.
   Future<void> flushPendingWrites() async {
     await _persistenceCoordinator?.flush();
-    await _historyWriteChain;
+    await _catalog.flushPendingWrites();
   }
 
   @override
   void dispose() {
+    _catalog.removeListener(_handleCatalogChanged);
+    if (_ownsCatalog) {
+      _catalog.dispose();
+    }
     _persistenceCoordinator?.dispose();
     _engineBridge?.dispose();
     super.dispose();
+  }
+
+  /// Forwards catalog mutations from [_catalog] to playback listeners.
+  void _handleCatalogChanged() {
+    notifyListeners();
   }
 
   /// Attaches [PlaybackEngineBridge] when an [AudioSessionController] is wired.
@@ -1041,39 +942,8 @@ class MockPlaybackController extends ChangeNotifier {
     );
   }
 
-  /// Resolves persisted [trackIds] authoritatively from [_trackRepository] when
-  /// configured so a partial in-memory track list never destructively prunes
-  /// persisted queue entries.
-  ///
-  /// The `_trackRepository == null` fallback resolves against [_tracks] and is
-  /// intended only for in-memory Phase 1 / unit tests constructed without a
-  /// SQLite repository.
-  Future<List<Track>> _resolveTracksForRestore(List<String> trackIds) async {
-    final TrackRepository? repository = _trackRepository;
-
-    if (repository == null) {
-      return _tracksForIds(trackIds);
-    }
-
-    final List<Track> fetched = await repository.getTracksByIds(trackIds);
-
-    if (fetched.isNotEmpty) {
-      final Set<String> existingIds = _tracks
-          .map((Track track) => track.id)
-          .toSet();
-
-      for (final Track track in fetched) {
-        if (existingIds.add(track.id)) {
-          _tracks.add(track);
-        }
-      }
-    }
-
-    return fetched;
-  }
-
   /// Prunes [missingIds] from the live engine queue while keeping any
-  /// [retainedActiveId] present in [_tracks] until the engine acknowledges so
+  /// [retainedActiveId] present in [_catalog] until the engine acknowledges so
   /// [currentTrack] does not flicker to `null` mid-flight.
   Future<void> _pruneEngineQueue(
     List<String> missingIds, {
@@ -1089,8 +959,7 @@ class MockPlaybackController extends ChangeNotifier {
     }
 
     if (pruned && retainedActiveId != null) {
-      _tracks.removeWhere((Track track) => track.id == retainedActiveId);
-      notifyListeners();
+      _catalog.dropTransientTrack(retainedActiveId);
     }
   }
 
@@ -1152,32 +1021,11 @@ class MockPlaybackController extends ChangeNotifier {
 
   /// Resolves [trackIds] into [Track] objects, ensuring [fallback] is included
   /// when present.
-  List<Track> _tracksForIds(List<String> trackIds, {Track? fallback}) {
-    final List<Track> resolved = <Track>[];
-
-    for (final String id in trackIds) {
-      final Track? found = _findTrackById(id);
-
-      if (found != null) {
-        resolved.add(found);
-      } else if (fallback != null && fallback.id == id) {
-        resolved.add(fallback);
-      }
-    }
-
-    return resolved;
-  }
+  List<Track> _tracksForIds(List<String> trackIds, {Track? fallback}) =>
+      _catalog.tracksForIds(trackIds, fallback: fallback);
 
   /// Returns the [Track] matching [trackId], or `null` if not found.
-  Track? _findTrackById(String trackId) {
-    for (final Track track in _tracks) {
-      if (track.id == trackId) {
-        return track;
-      }
-    }
-
-    return null;
-  }
+  Track? _findTrackById(String trackId) => _catalog.findTrackById(trackId);
 
   /// Returns the active queue IDs, falling back to all known tracks if empty.
   List<String> _resolvedQueueIds() {
@@ -1185,6 +1033,8 @@ class MockPlaybackController extends ChangeNotifier {
       return _state.queueTrackIds;
     }
 
-    return _tracks.map((Track track) => track.id).toList(growable: false);
+    return _catalog.tracks
+        .map((Track track) => track.id)
+        .toList(growable: false);
   }
 }

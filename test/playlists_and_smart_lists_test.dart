@@ -26,9 +26,9 @@ Widget _wrapScreen(Widget child, {Brightness brightness = Brightness.dark}) {
 
 void main() {
   group('PlaylistStore & MockPlaybackController playlist management', () {
-    test('smartLists derive Favorites, Recently Added, and Recently Played', () {
+    test('smartLists derive Favorites, Recently Added, and Recently Played', () async {
       final MockPlaybackController controller = MockPlaybackController();
-      final List<Playlist> smartLists = controller.smartLists;
+      final List<Playlist> smartLists = controller.catalog.smartLists;
 
       expect(smartLists.length, 3);
       expect(
@@ -42,16 +42,19 @@ void main() {
 
       final Playlist favorites = smartLists[0];
       expect(favorites.trackIds, <String>[
-        'trk_01',
-        'trk_03',
-        'trk_05',
         'trk_07',
+        'trk_03',
+        'trk_01',
+        'trk_05',
         'trk_09',
       ]);
 
       // Toggling favorite updates Favorites smart list live.
-      controller.toggleFavorite('trk_02');
-      expect(controller.smartLists[0].trackIds.contains('trk_02'), isTrue);
+      await controller.catalog.toggleFavorite('trk_02');
+      expect(
+        controller.catalog.smartLists[0].trackIds.contains('trk_02'),
+        isTrue,
+      );
 
       final Playlist recentlyAdded = smartLists[1];
       expect(recentlyAdded.trackIds.first, 'trk_10');
@@ -60,39 +63,41 @@ void main() {
       expect(recentlyPlayed.trackIds.first, 'trk_01');
     });
 
-    test('CRUD, reorder, remove track, and multi-select membership updates', () {
+    test('CRUD, reorder, remove track, and multi-select membership updates', () async {
       final MockPlaybackController controller = MockPlaybackController();
-      final int initialCount = controller.userPlaylists.length;
+      final int initialCount = controller.catalog.userPlaylists.length;
 
-      final Playlist created = controller.createPlaylist('Road Trip');
-      expect(controller.userPlaylists.length, initialCount + 1);
+      final Playlist created = (await controller.catalog.createPlaylist(
+        'Road Trip',
+      ))!;
+      expect(controller.catalog.userPlaylists.length, initialCount + 1);
       expect(created.name, 'Road Trip');
 
-      controller.renamePlaylist(created.id, 'Coastal Drive');
+      await controller.catalog.renamePlaylist(created.id, 'Coastal Drive');
       expect(
-        controller.findPlaylistById(created.id)?.name,
+        controller.catalog.findPlaylistById(created.id)?.name,
         'Coastal Drive',
       );
 
-      controller.setTrackPlaylists('trk_01', <String>{created.id});
-      controller.setTrackPlaylists('trk_02', <String>{created.id});
-      controller.setTrackPlaylists('trk_03', <String>{created.id});
+      await controller.catalog.setTrackPlaylists('trk_01', <String>{created.id});
+      await controller.catalog.setTrackPlaylists('trk_02', <String>{created.id});
+      await controller.catalog.setTrackPlaylists('trk_03', <String>{created.id});
       expect(
-        controller.findPlaylistById(created.id)?.trackIds,
+        controller.catalog.findPlaylistById(created.id)?.trackIds,
         <String>['trk_01', 'trk_02', 'trk_03'],
       );
 
       // Move index 0 to index 2.
-      controller.reorderPlaylistTracks(created.id, 0, 2);
+      await controller.catalog.reorderPlaylistTracks(created.id, 0, 2);
       expect(
-        controller.findPlaylistById(created.id)?.trackIds,
+        controller.catalog.findPlaylistById(created.id)?.trackIds,
         <String>['trk_02', 'trk_03', 'trk_01'],
       );
 
       // Removing from playlist keeps track in library.
-      controller.removeTrackFromPlaylist(created.id, 'trk_03');
+      await controller.catalog.removeTrackFromPlaylist(created.id, 'trk_03');
       expect(
-        controller.findPlaylistById(created.id)?.trackIds,
+        controller.catalog.findPlaylistById(created.id)?.trackIds,
         <String>['trk_02', 'trk_01'],
       );
       expect(
@@ -101,18 +106,18 @@ void main() {
       );
 
       // Deleting track from library cleans up user playlists.
-      controller.removeTrack('trk_02');
+      await controller.removeTrack('trk_02');
       expect(
-        controller.findPlaylistById(created.id)?.trackIds,
+        controller.catalog.findPlaylistById(created.id)?.trackIds,
         <String>['trk_01'],
       );
 
       // Smart lists cannot be deleted or reordered.
-      controller.deletePlaylist('pl_favorites');
-      expect(controller.findPlaylistById('pl_favorites'), isNotNull);
+      await controller.catalog.deletePlaylist('pl_favorites');
+      expect(controller.catalog.findPlaylistById('pl_favorites'), isNotNull);
 
-      controller.deletePlaylist(created.id);
-      expect(controller.findPlaylistById(created.id), isNull);
+      await controller.catalog.deletePlaylist(created.id);
+      expect(controller.catalog.findPlaylistById(created.id), isNull);
     });
   });
 
@@ -325,13 +330,13 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          controller
+          controller.catalog
               .findPlaylistById('pl_late_night')
               ?.trackIds
               .contains('trk_03'),
           isTrue,
         );
-        final Playlist studyBeats = controller.userPlaylists.firstWhere(
+        final Playlist studyBeats = controller.catalog.userPlaylists.firstWhere(
           (Playlist item) => item.name == 'Study Beats',
         );
         expect(studyBeats.trackIds.contains('trk_03'), isTrue);

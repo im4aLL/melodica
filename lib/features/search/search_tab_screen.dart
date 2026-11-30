@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -20,41 +22,155 @@ import 'search_catalog.dart';
 import 'widgets/search_input_bar.dart';
 import 'widgets/search_result_widgets.dart';
 
-/// Phase 1 Search tab screen with custom search bar, instant live filtering,
+/// Search tab screen with custom search bar, debounced live SQLite lookup,
 /// and grouped results across Songs, Artists, Albums, and Playlists.
 class SearchTabScreen extends StatefulWidget {
   /// Creates a [SearchTabScreen].
   const SearchTabScreen({
     required this.controller,
+    this.debounceDuration = defaultDebounceDuration,
     super.key,
   });
 
+  /// Default debounce delay applied to live SQLite search keystrokes.
+  static const Duration defaultDebounceDuration = Duration(milliseconds: 150);
+
   /// Shared playback and library controller powering search results and actions.
   final MockPlaybackController controller;
+
+  /// Delay before executing a live SQLite search after the user stops typing.
+  final Duration debounceDuration;
 
   @override
   State<SearchTabScreen> createState() => _SearchTabScreenState();
 }
 
-/// Manages local search query, input focus state, and detail navigation.
+/// Manages local search query, input focus state, debounced live SQLite query
+/// execution, error recovery, and detail navigation.
 class _SearchTabScreenState extends State<SearchTabScreen> {
   final TextEditingController _queryController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+  Timer? _debounceTimer;
   String _query = '';
   bool _isFocused = false;
+  SearchResults _liveResults = SearchResults.empty;
+  String? _completedQuery;
+  String? _searchError;
+  bool _hasCompletedLiveSearch = false;
+  int _searchEpoch = 0;
+  int _lastCatalogVersion = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastCatalogVersion = widget.controller.catalog.catalogVersion;
     _focusNode.addListener(_handleFocusChange);
+    widget.controller.catalog.addListener(_handleControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant SearchTabScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller.catalog.removeListener(_handleControllerChanged);
+      _lastCatalogVersion = widget.controller.catalog.catalogVersion;
+      widget.controller.catalog.addListener(_handleControllerChanged);
+
+      if (widget.controller.catalog.hasLiveSearch && _query.trim().isNotEmpty) {
+        _scheduleLiveSearch(_query, immediate: true);
+      }
+    }
   }
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
+    _searchEpoch++;
+    widget.controller.catalog.removeListener(_handleControllerChanged);
     _focusNode.removeListener(_handleFocusChange);
     _focusNode.dispose();
     _queryController.dispose();
     super.dispose();
+  }
+
+  /// Re-runs the active SQLite search whenever catalog tracks, favorites,
+  /// smart lists, or playlists mutate.
+  void _handleControllerChanged() {
+    if (!widget.controller.catalog.hasLiveSearch) {
+      return;
+    }
+
+    final int nextVersion = widget.controller.catalog.catalogVersion;
+
+    if (nextVersion == _lastCatalogVersion) {
+      return;
+    }
+
+    _lastCatalogVersion = nextVersion;
+
+    if (_query.trim().isNotEmpty) {
+      _scheduleLiveSearch(_query, immediate: true);
+    }
+  }
+
+  /// Schedules a debounced (or immediate) epoch-guarded SQLite search for
+  /// [rawQuery].
+  void _scheduleLiveSearch(String rawQuery, {bool immediate = false}) {
+    if (!mounted) {
+      return;
+    }
+
+    _debounceTimer?.cancel();
+    final int scheduledEpoch = ++_searchEpoch;
+    final String trimmed = rawQuery.trim();
+
+    if (trimmed.isEmpty) {
+      return;
+    }
+
+    if (immediate || widget.debounceDuration <= Duration.zero) {
+      unawaited(_runLiveSearch(trimmed, scheduledEpoch));
+      return;
+    }
+
+    _debounceTimer = Timer(widget.debounceDuration, () {
+      if (!mounted || scheduledEpoch != _searchEpoch) {
+        return;
+      }
+
+      unawaited(_runLiveSearch(trimmed, scheduledEpoch));
+    });
+  }
+
+  /// Executes an epoch-guarded SQLite search for [trimmedQuery].
+  Future<void> _runLiveSearch(String trimmedQuery, int requestEpoch) async {
+    try {
+      final SearchResults results = await widget.controller.catalog
+          .searchLibrary(trimmedQuery);
+
+      if (!mounted || requestEpoch != _searchEpoch) {
+        return;
+      }
+
+      setState(() {
+        _liveResults = results;
+        _completedQuery = trimmedQuery;
+        _searchError = null;
+        _hasCompletedLiveSearch = true;
+      });
+    } catch (_) {
+      if (!mounted || requestEpoch != _searchEpoch) {
+        return;
+      }
+
+      setState(() {
+        _liveResults = SearchResults.empty;
+        _completedQuery = trimmedQuery;
+        _searchError = 'Could not search your local library.';
+        _hasCompletedLiveSearch = true;
+      });
+    }
   }
 
   /// Updates [_isFocused] when the search input gains or loses focus.
@@ -66,11 +182,44 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
     }
   }
 
+  /// Updates the active query and schedules a debounced live SQLite search
+  /// when enabled.
+  void _handleQueryChanged(String value) {
+    final String trimmed = value.trim();
+    final bool isBlank = trimmed.isEmpty;
+
+    setState(() {
+      _query = value;
+      _searchError = null;
+
+      if (isBlank) {
+        _debounceTimer?.cancel();
+        _searchEpoch++;
+        _liveResults = SearchResults.empty;
+        _completedQuery = null;
+        _hasCompletedLiveSearch = false;
+      } else if (widget.controller.catalog.hasLiveSearch &&
+          _completedQuery != trimmed) {
+        _hasCompletedLiveSearch = false;
+      }
+    });
+
+    if (widget.controller.catalog.hasLiveSearch && !isBlank) {
+      _scheduleLiveSearch(value);
+    }
+  }
+
   /// Clears the search input and restores the idle prompt state.
   void _clearQuery() {
+    _debounceTimer?.cancel();
     _queryController.clear();
     setState(() {
       _query = '';
+      _searchEpoch++;
+      _liveResults = SearchResults.empty;
+      _completedQuery = null;
+      _searchError = null;
+      _hasCompletedLiveSearch = false;
     });
   }
 
@@ -190,11 +339,34 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
       );
     }
 
-    final SearchResults results = SearchCatalog.search(
-      query: _query,
-      tracks: widget.controller.tracks,
-      playlists: widget.controller.playlists,
-    );
+    final bool isLive = widget.controller.catalog.hasLiveSearch;
+
+    if (isLive) {
+      if (!_hasCompletedLiveSearch || _completedQuery != trimmedQuery) {
+        return const SizedBox.shrink();
+      }
+
+      if (_searchError != null) {
+        return _buildScrollableState(
+          bottomInset: bottomInset,
+          child: EmptyErrorState(
+            icon: Ionicons.alertCircleOutline,
+            title: 'Search Unavailable',
+            message: _searchError!,
+            actionLabel: 'Retry',
+            onAction: () => _scheduleLiveSearch(_query, immediate: true),
+          ),
+        );
+      }
+    }
+
+    final SearchResults results = isLive
+        ? _liveResults
+        : SearchCatalog.search(
+            query: _query,
+            tracks: widget.controller.catalog.tracks,
+            playlists: widget.controller.catalog.playlists,
+          );
 
     if (results.isEmpty) {
       return _buildScrollableState(
@@ -269,7 +441,7 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
             itemBuilder: (BuildContext context, Playlist playlist) {
               return SearchPlaylistTile(
                 playlist: playlist,
-                tracks: widget.controller.tracksForPlaylist(playlist),
+                tracks: widget.controller.catalog.tracksForPlaylist(playlist),
                 onTap: () => _openPlaylist(context, playlist),
               );
             },
@@ -305,11 +477,7 @@ class _SearchTabScreenState extends State<SearchTabScreen> {
             focusNode: _focusNode,
             isFocused: _isFocused,
             hasQuery: _query.isNotEmpty,
-            onChanged: (String value) {
-              setState(() {
-                _query = value;
-              });
-            },
+            onChanged: _handleQueryChanged,
             onClear: _clearQuery,
           ),
         ),

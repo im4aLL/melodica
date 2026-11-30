@@ -54,6 +54,7 @@ void main() {
       buildTestTrack(id: 't4', title: 'Delta'),
       buildTestTrack(id: 't5', title: 'Epsilon'),
     ];
+    await trackRepository.upsertTracks(tracks);
     controller = MockPlaybackController.live(
       audioSessionController: session,
       trackRepository: trackRepository,
@@ -226,13 +227,15 @@ void main() {
       expect(session.queueTrackIds, <String>['t1', 't2', 't3']);
 
       await tester.enterText(find.byType(TextField), 'Delta');
-      await tester.pumpAndSettle();
+      await tester.pump(SearchTabScreen.defaultDebounceDuration);
+      await awaitLiveWidgetFuture(tester, controller.flushPendingWrites());
       await tester.tap(find.byIcon(Ionicons.ellipsisVertical).first);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Play Next'));
       await tester.pumpAndSettle();
       await settlePlaybackWidget(tester);
+      await awaitLiveWidgetFuture(tester, controller.flushPendingWrites());
 
       expect(find.text('Playing "Delta" next'), findsOneWidget);
       expect(session.calls, contains('playNext:t4'));
@@ -262,13 +265,15 @@ void main() {
       await settlePlaybackWidget(tester);
 
       await tester.enterText(find.byType(TextField), 'Epsilon');
-      await tester.pumpAndSettle();
+      await tester.pump(SearchTabScreen.defaultDebounceDuration);
+      await awaitLiveWidgetFuture(tester, controller.flushPendingWrites());
       await tester.tap(find.byIcon(Ionicons.ellipsisVertical).first);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Add to Queue'));
       await tester.pumpAndSettle();
       await settlePlaybackWidget(tester);
+      await awaitLiveWidgetFuture(tester, controller.flushPendingWrites());
 
       expect(find.text('Added "Epsilon" to queue'), findsOneWidget);
       expect(session.calls, contains('addToQueue:t5'));

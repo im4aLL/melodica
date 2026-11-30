@@ -65,7 +65,7 @@ class _AddToPlaylistContentState extends State<_AddToPlaylistContent> {
   @override
   void initState() {
     super.initState();
-    _initialIds = widget.controller.userPlaylists
+    _initialIds = widget.controller.catalog.userPlaylists
         .where((Playlist item) => item.trackIds.contains(widget.track.id))
         .map((Playlist item) => item.id)
         .toSet();
@@ -89,8 +89,9 @@ class _AddToPlaylistContentState extends State<_AddToPlaylistContent> {
     });
   }
 
-  /// Creates a new user playlist from the inline input and selects it.
-  void _submitInlinePlaylist() {
+  /// Creates a new user playlist from the inline input, immediately inserts
+  /// [widget.track], and selects the new playlist once persisted.
+  Future<void> _submitInlinePlaylist() async {
     final String trimmed = _newPlaylistController.text.trim();
     if (trimmed.isEmpty) {
       setState(() {
@@ -99,7 +100,24 @@ class _AddToPlaylistContentState extends State<_AddToPlaylistContent> {
       return;
     }
 
-    final Playlist created = widget.controller.createPlaylist(trimmed);
+    final Playlist? created = await widget.controller.catalog.createPlaylist(
+      trimmed,
+      initialTrackIds: <String>[widget.track.id],
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (created == null) {
+      setState(() {
+        _inlineError =
+            widget.controller.catalog.lastError?.message ??
+            'Could not create playlist';
+      });
+      return;
+    }
+
     setState(() {
       _selectedIds.add(created.id);
       _newPlaylistController.clear();
@@ -108,11 +126,25 @@ class _AddToPlaylistContentState extends State<_AddToPlaylistContent> {
     });
   }
 
-  /// Commits playlist membership changes and closes the sheet.
-  void _handleSave() {
+  /// Commits playlist membership changes, waits for SQLite persistence, and
+  /// closes the sheet.
+  Future<void> _handleSave() async {
     final Set<String> addedIds = _selectedIds.difference(_initialIds);
-    widget.controller.setTrackPlaylists(widget.track.id, _selectedIds);
-    Navigator.of(context).pop();
+    final NavigatorState navigator = Navigator.of(context);
+    final bool saved = await widget.controller.catalog.setTrackPlaylists(
+      widget.track.id,
+      _selectedIds,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (!saved) {
+      return;
+    }
+
+    navigator.pop();
 
     final String message = _buildConfirmationMessage(addedIds);
     if (message.isNotEmpty) {
@@ -123,7 +155,9 @@ class _AddToPlaylistContentState extends State<_AddToPlaylistContent> {
   /// Builds a concise snackbar message describing the membership update.
   String _buildConfirmationMessage(Set<String> addedIds) {
     if (addedIds.length == 1) {
-      final Playlist? target = widget.controller.findPlaylistById(addedIds.first);
+      final Playlist? target = widget.controller.catalog.findPlaylistById(
+        addedIds.first,
+      );
       if (target != null) {
         return 'Added "${widget.track.title}" to ${target.name}';
       }
@@ -144,7 +178,8 @@ class _AddToPlaylistContentState extends State<_AddToPlaylistContent> {
   @override
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
-    final List<Playlist> userPlaylists = widget.controller.userPlaylists;
+    final List<Playlist> userPlaylists =
+        widget.controller.catalog.userPlaylists;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
