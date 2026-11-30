@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+
+import '../../../app/theme/melodica_colors.dart';
+import '../../../app/theme/melodica_motion.dart';
+import '../../../app/theme/melodica_radii.dart';
+import '../../../app/theme/melodica_spacing.dart';
+import '../../../app/theme/melodica_typography.dart';
+import '../../../core/models/album_palette.dart';
+import '../../../core/models/track.dart';
+import '../../../core/widgets/artwork_frame.dart';
+import '../../../core/widgets/pressable_scale.dart';
+import '../../../core/widgets/translucent_surface.dart';
+import '../mock_playback_controller.dart';
+
+/// Persistent floating mini-player docked directly above the bottom navigation
+/// bar.
+///
+/// Reacts to [controller] updates by displaying the active track's artwork,
+/// title, artist, thin progress indicator, and transport controls while
+/// subtly tinting its translucent surface from the active artwork palette.
+class MiniPlayer extends StatefulWidget {
+  /// Creates a [MiniPlayer] bound to [controller].
+  const MiniPlayer({
+    required this.controller,
+    required this.onOpenNowPlaying,
+    super.key,
+  });
+
+  /// Playback controller providing active track, progress, and transport actions.
+  final MockPlaybackController controller;
+
+  /// Callback invoked when the user taps or swipes up on the mini-player.
+  final VoidCallback onOpenNowPlaying;
+
+  @override
+  State<MiniPlayer> createState() => _MiniPlayerState();
+}
+
+/// Manages upward swipe gesture tracking for [MiniPlayer].
+class _MiniPlayerState extends State<MiniPlayer> {
+  static const double _swipeUpVelocityThreshold = -180;
+  static const double _swipeUpDistanceThreshold = -28;
+
+  double _verticalDragDelta = 0;
+
+  /// Resets drag distance when a vertical gesture starts.
+  void _handleVerticalDragStart(DragStartDetails details) {
+    _verticalDragDelta = 0;
+  }
+
+  /// Accumulates vertical drag distance for swipe-up detection.
+  void _handleVerticalDragUpdate(DragUpdateDetails details) {
+    _verticalDragDelta += details.delta.dy;
+  }
+
+  /// Triggers [MiniPlayer.onOpenNowPlaying] when swiped upward past threshold.
+  void _handleVerticalDragEnd(DragEndDetails details) {
+    final double velocity = details.primaryVelocity ?? 0;
+
+    if (velocity < _swipeUpVelocityThreshold ||
+        _verticalDragDelta <= _swipeUpDistanceThreshold) {
+      widget.onOpenNowPlaying();
+    }
+
+    _verticalDragDelta = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (BuildContext context, Widget? child) {
+        final MelodicaColors colors = context.melodicaColors;
+        final Track? track = widget.controller.currentTrack;
+        final AlbumPalette palette = widget.controller.currentPalette;
+        final bool isPlaying = widget.controller.state.isPlaying;
+        final double progress = widget.controller.progress;
+
+        return Semantics(
+          label: 'Now Playing mini-player',
+          hint: 'Tap or swipe up to open',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onOpenNowPlaying,
+            onVerticalDragStart: _handleVerticalDragStart,
+            onVerticalDragUpdate: _handleVerticalDragUpdate,
+            onVerticalDragEnd: _handleVerticalDragEnd,
+            child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: palette.primaryAccent),
+            duration: MelodicaMotion.slow,
+            curve: MelodicaMotion.standard,
+            builder: (BuildContext context, Color? animatedTint, Widget? body) {
+              return TranslucentSurface(
+                enableBlur: true,
+                borderRadius: MelodicaRadii.card,
+                tintColor: animatedTint ?? palette.primaryAccent,
+                borderColor: Color.alphaBlend(
+                  (animatedTint ?? palette.primaryAccent)
+                      .withValues(alpha: 0.28),
+                  colors.borderHairline,
+                ),
+                child: body!,
+              );
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    MelodicaSpacing.sm,
+                    MelodicaSpacing.xs + 2,
+                    MelodicaSpacing.xs,
+                    MelodicaSpacing.xs + 2,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      ArtworkFrame(
+                        size: 44,
+                        borderRadius: MelodicaRadii.artwork,
+                        placeholderTint: palette.primaryAccent,
+                      ),
+                      const SizedBox(width: MelodicaSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              track?.title ?? 'Nothing Playing',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MelodicaTypography.titleMedium.copyWith(
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              track?.artist ?? 'Tap a track to start listening',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MelodicaTypography.bodySmall.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: MelodicaSpacing.xs),
+                      PressableScale(
+                        semanticLabel: isPlaying ? 'Pause' : 'Play',
+                        onTap: widget.controller.togglePlayPause,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 26,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      PressableScale(
+                        semanticLabel: 'Next track',
+                        onTap: widget.controller.nextTrack,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.skip_next_rounded,
+                            size: 26,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: 2.5,
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    backgroundColor: colors.borderHairline,
+                    valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        );
+      },
+    );
+  }
+}

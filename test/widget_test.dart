@@ -3,8 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:melodica/app/melodica_app.dart';
+import 'package:melodica/app/design_system_showcase.dart';
 import 'package:melodica/app/theme/melodica_colors.dart';
+import 'package:melodica/app/theme/melodica_theme.dart';
+import 'package:melodica/core/fixtures/mock_fixtures.dart';
+import 'package:melodica/core/models/album_palette.dart';
 import 'package:melodica/core/widgets/artwork_frame.dart';
 import 'package:melodica/core/widgets/editorial_header.dart';
 import 'package:melodica/core/widgets/empty_error_state.dart';
@@ -18,10 +21,42 @@ final Uint8List _validPngBytes = base64Decode(
 );
 
 void main() {
-  testWidgets('MelodicaApp toggles theme and switches dynamic palettes', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const MelodicaApp());
+  testWidgets('DesignSystemShowcase toggles theme and switches dynamic palettes',
+      (WidgetTester tester) async {
+    ThemeMode mode = ThemeMode.dark;
+    AlbumPalette selectedPalette = MockFixtures.palettes.first;
+
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (BuildContext context, StateSetter setState) {
+          return MaterialApp(
+            themeMode: mode,
+            theme: MelodicaTheme.light(
+              accentOverride: selectedPalette.primaryAccent,
+            ),
+            darkTheme: MelodicaTheme.dark(
+              accentOverride: selectedPalette.primaryAccent,
+            ),
+            home: DesignSystemShowcase(
+              isDarkMode: mode == ThemeMode.dark,
+              onToggleTheme: () {
+                setState(() {
+                  mode = mode == ThemeMode.dark
+                      ? ThemeMode.light
+                      : ThemeMode.dark;
+                });
+              },
+              selectedPalette: selectedPalette,
+              onSelectPalette: (AlbumPalette palette) {
+                setState(() {
+                  selectedPalette = palette;
+                });
+              },
+            ),
+          );
+        },
+      ),
+    );
 
     expect(find.text('Melodica'), findsOneWidget);
     expect(find.text('Light'), findsOneWidget);
@@ -35,10 +70,20 @@ void main() {
     expect(find.text('Dark'), findsOneWidget);
   });
 
-  testWidgets('MelodicaApp opens and dismisses custom bottom sheet', (
+  testWidgets('DesignSystemShowcase opens and dismisses custom bottom sheet', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MelodicaApp());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MelodicaTheme.dark(),
+        home: DesignSystemShowcase(
+          isDarkMode: true,
+          onToggleTheme: () {},
+          selectedPalette: MockFixtures.palettes.first,
+          onSelectPalette: (_) {},
+        ),
+      ),
+    );
 
     final Finder buttonFinder = find.text('Open Custom Bottom Sheet');
     await tester.ensureVisible(buttonFinder);

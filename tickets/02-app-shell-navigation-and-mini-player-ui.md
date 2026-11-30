@@ -1,6 +1,6 @@
 # 02 - App Shell, 4-Tab Navigation & Mini-Player UI
 
-- **Status**: Todo
+- **Status**: Done
 - **Phase**: Phase 1 - UI
 - **Depends On**: 01
 
@@ -10,12 +10,12 @@ Build the main application shell with Melodica's custom 4-tab bottom navigation 
 
 ## Scope / Tasks
 
-- [ ] Implement the custom 4-tab bottom navigation bar (`Library`, `Playlists`, `Search`, `Downloads`) with bespoke icons, active styling, and subtle press feedback (no stock Material `NavigationBar`).
-- [ ] Preserve navigation stack and scroll state independently per tab.
-- [ ] Build the persistent floating/docked mini-player positioned directly above the bottom navigation bar, tinted subtly from the active mock track's artwork palette.
-- [ ] Display active mock track artwork, title, artist, play/pause toggle, next track button, and thin progress indicator on the mini-player.
-- [ ] Support tapping or swiping up on the mini-player to trigger the Now Playing sheet (wired to a placeholder modal until Ticket 04).
-- [ ] Provide lightweight in-memory mock UI state controller so tapping play/pause, next, or any mock song updates the mini-player immediately across all tabs.
+- [x] Implement the custom 4-tab bottom navigation bar (`Library`, `Playlists`, `Search`, `Downloads`) with bespoke icons, active styling, and subtle press feedback (no stock Material `NavigationBar`).
+- [x] Preserve navigation stack and scroll state independently per tab.
+- [x] Build the persistent floating/docked mini-player positioned directly above the bottom navigation bar, tinted subtly from the active mock track's artwork palette.
+- [x] Display active mock track artwork, title, artist, play/pause toggle, next track button, and thin progress indicator on the mini-player.
+- [x] Support tapping or swiping up on the mini-player to trigger the Now Playing sheet (wired to a placeholder modal until Ticket 04).
+- [x] Provide lightweight in-memory mock UI state controller so tapping play/pause, next, or any mock song updates the mini-player immediately across all tabs.
 
 ## Acceptance Criteria
 
