@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/fixtures/mock_fixtures.dart';
@@ -14,14 +16,14 @@ class MockPlaybackController extends ChangeNotifier {
   MockPlaybackController({
     List<Track>? tracks,
     PlaybackQueueState initialState = MockFixtures.initialPlaybackState,
-  })  : _tracks = List<Track>.unmodifiable(tracks ?? MockFixtures.tracks),
+  })  : _tracks = List<Track>.of(tracks ?? MockFixtures.tracks),
         _state = initialState;
 
   final List<Track> _tracks;
   PlaybackQueueState _state;
 
   /// All available mock tracks known to the controller.
-  List<Track> get tracks => _tracks;
+  List<Track> get tracks => List<Track>.unmodifiable(_tracks);
 
   /// Current immutable snapshot of the playback queue and transport state.
   PlaybackQueueState get state => _state;
@@ -147,6 +149,138 @@ class MockPlaybackController extends ChangeNotifier {
       queueTrackIds: nextQueue,
       position: Duration.zero,
       isPlaying: true,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Shuffles [tracks] and starts playback from the first shuffled track.
+  void playShuffled(List<Track> tracks, {math.Random? random}) {
+    if (tracks.isEmpty) {
+      return;
+    }
+
+    final List<Track> shuffled = List<Track>.of(tracks);
+    shuffled.shuffle(random);
+
+    _state = PlaybackQueueState(
+      currentTrackId: shuffled.first.id,
+      queueTrackIds:
+          shuffled.map((Track item) => item.id).toList(growable: false),
+      position: Duration.zero,
+      isPlaying: true,
+      isShuffleEnabled: true,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Inserts [track] immediately after the current track in the active queue.
+  void playNext(Track track) {
+    if (currentTrack == null) {
+      playTrack(track);
+      return;
+    }
+
+    if (track.id == _state.currentTrackId) {
+      return;
+    }
+
+    final List<String> updated = List<String>.of(_resolvedQueueIds());
+    updated.remove(track.id);
+    final int currentIndex = updated.indexOf(_state.currentTrackId!);
+    final int insertIndex = currentIndex < 0 ? 0 : currentIndex + 1;
+    updated.insert(insertIndex.clamp(0, updated.length), track.id);
+
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: List<String>.unmodifiable(updated),
+      position: _state.position,
+      isPlaying: _state.isPlaying,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Appends [track] to the end of the active queue if not already queued.
+  void addToQueue(Track track) {
+    if (currentTrack == null) {
+      playTrack(track);
+      return;
+    }
+
+    final List<String> updated = List<String>.of(_resolvedQueueIds());
+    if (!updated.contains(track.id)) {
+      updated.add(track.id);
+    }
+
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: List<String>.unmodifiable(updated),
+      position: _state.position,
+      isPlaying: _state.isPlaying,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
+  /// Toggles the favorite flag for [trackId] in the in-memory track list.
+  bool toggleFavorite(String trackId) {
+    final int index = _tracks.indexWhere((Track item) => item.id == trackId);
+    if (index < 0) {
+      return false;
+    }
+
+    final Track updated = _tracks[index].copyWith(
+      isFavorite: !_tracks[index].isFavorite,
+    );
+    _tracks[index] = updated;
+    notifyListeners();
+    return updated.isFavorite;
+  }
+
+  /// Removes [trackId] from the in-memory mock library and active queue.
+  void removeTrack(String trackId) {
+    final int previousLength = _tracks.length;
+    _tracks.removeWhere((Track item) => item.id == trackId);
+
+    if (_tracks.length == previousLength) {
+      return;
+    }
+
+    final int removedQueueIndex = _state.queueTrackIds.indexOf(trackId);
+    final List<String> nextQueue = _state.queueTrackIds
+        .where((String id) => id != trackId)
+        .toList(growable: false);
+
+    String? nextCurrentId = _state.currentTrackId;
+    Duration nextPosition = _state.position;
+    bool nextPlaying = _state.isPlaying;
+
+    if (nextCurrentId == trackId) {
+      nextPosition = Duration.zero;
+      if (nextQueue.isNotEmpty) {
+        final int targetIndex =
+            removedQueueIndex < 0 || removedQueueIndex >= nextQueue.length
+                ? 0
+                : removedQueueIndex;
+        nextCurrentId = nextQueue[targetIndex];
+      } else if (_tracks.isNotEmpty) {
+        nextCurrentId = _tracks.first.id;
+      } else {
+        nextCurrentId = null;
+        nextPlaying = false;
+      }
+    }
+
+    _state = PlaybackQueueState(
+      currentTrackId: nextCurrentId,
+      queueTrackIds: nextQueue,
+      position: nextPosition,
+      isPlaying: nextPlaying,
       isShuffleEnabled: _state.isShuffleEnabled,
       repeatMode: _state.repeatMode,
     );

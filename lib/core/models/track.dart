@@ -85,6 +85,45 @@ class Track {
   /// Formats [duration] as `m:ss` (or `h:mm:ss` when >= 1 hour).
   String get formattedDuration => formatDuration(duration);
 
+  /// Returns a copy of this [Track] with the specified fields updated.
+  Track copyWith({
+    String? id,
+    String? fileName,
+    String? title,
+    String? artist,
+    String? albumArtist,
+    String? album,
+    int? trackNumber,
+    int? discNumber,
+    String? paletteId,
+    bool? hasArtwork,
+    Duration? duration,
+    DateTime? dateAdded,
+    DateTime? lastPlayedAt,
+    int? playCount,
+    bool? isFavorite,
+    int? fileSizeBytes,
+  }) {
+    return Track(
+      id: id ?? this.id,
+      fileName: fileName ?? this.fileName,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      albumArtist: albumArtist ?? this.albumArtist,
+      album: album ?? this.album,
+      trackNumber: trackNumber ?? this.trackNumber,
+      discNumber: discNumber ?? this.discNumber,
+      paletteId: paletteId ?? this.paletteId,
+      hasArtwork: hasArtwork ?? this.hasArtwork,
+      duration: duration ?? this.duration,
+      dateAdded: dateAdded ?? this.dateAdded,
+      lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+      playCount: playCount ?? this.playCount,
+      isFavorite: isFavorite ?? this.isFavorite,
+      fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
+    );
+  }
+
   /// Formats an arbitrary [duration] as `m:ss` (or `h:mm:ss` when >= 1 hour),
   /// clamping negative durations to `0:00`.
   static String formatDuration(Duration duration) {

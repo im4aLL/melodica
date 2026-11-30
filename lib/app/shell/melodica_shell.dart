@@ -100,6 +100,7 @@ class _MelodicaShellState extends State<MelodicaShell> {
       MelodicaTab.library => LibraryTabScreen(
           controller: widget.controller,
           onToggleTheme: widget.onToggleTheme,
+          onNavigateToDownloads: () => _handleSelectTab(MelodicaTab.downloads),
         ),
       MelodicaTab.playlists => PlaylistsTabScreen(
           controller: widget.controller,

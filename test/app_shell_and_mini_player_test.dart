@@ -155,7 +155,9 @@ void main() {
 
       final Finder navBar = find.byType(MelodicaBottomNavBar);
 
-      // Push nested album route in Library tab.
+      // Push nested artist -> album route in Library tab.
+      await tester.tap(find.text('Klara Lindqvist').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Northern Echoes').first);
       await tester.pumpAndSettle();
       expect(find.text('01'), findsOneWidget);
@@ -201,9 +203,9 @@ void main() {
       expect(popScope.canPop, isTrue);
 
       // Push nested route on Library tab; PopScope intercepts back.
-      await tester.tap(find.text('Northern Echoes').first);
+      await tester.tap(find.text('Klara Lindqvist').first);
       await tester.pumpAndSettle();
-      expect(find.text('01'), findsOneWidget);
+      expect(find.text('All Songs'), findsOneWidget);
 
       popScope = tester.widget<PopScope<Object?>>(popScopeFinder.first);
       expect(popScope.canPop, isFalse);
@@ -227,7 +229,9 @@ void main() {
         const PageStorageKey<String>('library_tab_scroll'),
       );
       final ScrollableState initialScrollable = tester.state<ScrollableState>(
-        find.descendant(of: libraryList, matching: find.byType(Scrollable)),
+        find
+            .descendant(of: libraryList, matching: find.byType(Scrollable))
+            .first,
       );
       expect(initialScrollable.position.pixels, 0);
 
@@ -255,7 +259,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final ScrollableState restoredScrollable = tester.state<ScrollableState>(
-        find.descendant(of: libraryList, matching: find.byType(Scrollable)),
+        find
+            .descendant(of: libraryList, matching: find.byType(Scrollable))
+            .first,
       );
       expect(restoredScrollable.position.pixels, closeTo(scrolledOffset, 1.0));
     });
@@ -448,6 +454,9 @@ void main() {
         (WidgetTester tester) async {
       await tester.pumpWidget(const MelodicaApp());
 
+      await tester.tap(find.text('Songs'));
+      await tester.pumpAndSettle();
+
       final Track lastTrack = MockFixtures.tracks.last;
       final Finder libraryList = find.byKey(
         const PageStorageKey<String>('library_tab_scroll'),
@@ -456,10 +465,12 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(lastTrack.title),
         300,
-        scrollable: find.descendant(
-          of: libraryList,
-          matching: find.byType(Scrollable),
-        ),
+        scrollable: find
+            .descendant(
+              of: libraryList,
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
 

@@ -1,6 +1,6 @@
 # 03 - Library Screens UI (Artists -> Albums -> Songs)
 
-- **Status**: Todo
+- **Status**: Done
 - **Phase**: Phase 1 - UI
 - **Depends On**: 02
 
@@ -10,13 +10,13 @@ Build the complete Library browsing UI including the main Library tab (Artists, 
 
 ## Scope / Tasks
 
-- [ ] Build the **Library** tab with custom header (manual Rescan button + Settings icon), quick-access strip for Recently Added / Recently Played, and custom segmented/pill switcher for **Artists**, **Albums**, and **Songs**.
-- [ ] Implement the **Artists** list/grid view (grouped by Album Artist with Artist fallback in mock data) and **Albums** grid view.
-- [ ] Implement the **Songs** list view with a custom sort selector (`Title A-Z`, `Recently Added`, `Artist`) that sorts mock songs live.
-- [ ] Build the **Artist Detail** screen displaying an **Albums** section at the top and an **All Songs** section below (including loose songs without an album).
-- [ ] Build the **Album Detail** screen with artwork header, artist name, track count, total duration, Play/Shuffle buttons, and ordered tracklist.
-- [ ] Build the track overflow bottom sheet (`Play Next`, `Add to Queue`, `Add to Playlist`, `Favorite / Unfavorite`, `Delete from Device`) plus the delete confirmation dialog UI.
-- [ ] Build the empty `Music/Melodica/` state UI (with "Download from URL" CTA and folder instructions) and the Permission Needed / Permanently Denied explanation screen UI (accessible via a temporary dev state preview toggle in Phase 1).
+- [x] Build the **Library** tab with custom header (manual Rescan button + Settings icon), quick-access strip for Recently Added / Recently Played, and custom segmented/pill switcher for **Artists**, **Albums**, and **Songs**.
+- [x] Implement the **Artists** list/grid view (grouped by Album Artist with Artist fallback in mock data) and **Albums** grid view.
+- [x] Implement the **Songs** list view with a custom sort selector (`Title A-Z`, `Recently Added`, `Artist`) that sorts mock songs live.
+- [x] Build the **Artist Detail** screen displaying an **Albums** section at the top and an **All Songs** section below (including loose songs without an album).
+- [x] Build the **Album Detail** screen with artwork header, artist name, track count, total duration, Play/Shuffle buttons, and ordered tracklist.
+- [x] Build the track overflow bottom sheet (`Play Next`, `Add to Queue`, `Add to Playlist`, `Favorite / Unfavorite`, `Delete from Device`) plus the delete confirmation dialog UI.
+- [x] Build the empty `Music/Melodica/` state UI (with "Download from URL" CTA and folder instructions) and the Permission Needed / Permanently Denied explanation screen UI (accessible via a temporary dev state preview toggle in Phase 1).
 
 ## Acceptance Criteria
 
