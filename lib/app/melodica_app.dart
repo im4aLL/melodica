@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/library/library_controller.dart';
 import '../features/player/mock_playback_controller.dart';
 import 'shell/melodica_shell.dart';
 import 'theme/melodica_theme.dart';
@@ -8,17 +9,23 @@ import 'theme/melodica_theme.dart';
 class MelodicaApp extends StatefulWidget {
   /// Creates the root [MelodicaApp].
   ///
-  /// An optional [playbackController] can be injected for testing; otherwise
-  /// [MelodicaApp] creates and owns a [MockPlaybackController].
+  /// An optional [playbackController] and [libraryController] can be injected
+  /// for real platform/database wiring or testing; otherwise [MelodicaApp]
+  /// creates and owns a [MockPlaybackController].
   /// [initialThemeMode] defaults to [ThemeMode.dark].
   const MelodicaApp({
     this.playbackController,
+    this.libraryController,
     this.initialThemeMode = ThemeMode.dark,
     super.key,
   });
 
   /// Optional external playback controller for testing or state injection.
   final MockPlaybackController? playbackController;
+
+  /// Optional library controller managing runtime permissions, MediaStore sync,
+  /// and confirmed device file deletion.
+  final LibraryController? libraryController;
 
   /// Initial theme mode before the user selects a different appearance.
   final ThemeMode initialThemeMode;
@@ -89,6 +96,7 @@ class _MelodicaAppState extends State<MelodicaApp> {
         controller: _controller,
         themeMode: _themeMode,
         onThemeModeChanged: _setThemeMode,
+        libraryController: widget.libraryController,
       ),
     );
   }

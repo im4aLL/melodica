@@ -316,6 +316,51 @@ class MockPlaybackController extends ChangeNotifier {
     return updated.isFavorite;
   }
 
+  /// Replaces the controller's in-memory tracks (and optionally [playlists])
+  /// after a SQLite load or MediaStore sync, pruning any removed track IDs from
+  /// the active queue.
+  void replaceLibrary({
+    required List<Track> tracks,
+    List<Playlist>? playlists,
+  }) {
+    _tracks
+      ..clear()
+      ..addAll(tracks);
+
+    if (playlists != null) {
+      _playlistStore.replaceAll(playlists);
+    }
+
+    final Set<String> validIds = _tracks.map((Track t) => t.id).toSet();
+    final List<String> nextQueue = _state.queueTrackIds
+        .where(validIds.contains)
+        .toList(growable: false);
+
+    String? nextCurrentId = _state.currentTrackId;
+    Duration nextPosition = _state.position;
+    bool nextPlaying = _state.isPlaying;
+
+    if (nextCurrentId != null && !validIds.contains(nextCurrentId)) {
+      nextPosition = Duration.zero;
+      if (nextQueue.isNotEmpty) {
+        nextCurrentId = nextQueue.first;
+      } else {
+        nextCurrentId = null;
+        nextPlaying = false;
+      }
+    }
+
+    _state = PlaybackQueueState(
+      currentTrackId: nextCurrentId,
+      queueTrackIds: nextQueue,
+      position: nextPosition,
+      isPlaying: nextPlaying,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    notifyListeners();
+  }
+
   /// Removes [trackId] from the in-memory mock library and active queue.
   void removeTrack(String trackId) {
     final int previousLength = _tracks.length;

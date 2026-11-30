@@ -7,9 +7,12 @@ import '../../app/theme/melodica_radii.dart';
 import '../../app/theme/melodica_spacing.dart';
 import '../../app/theme/melodica_typography.dart';
 import '../../core/models/track.dart';
+import '../../core/platform/media_storage/media_storage_models.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/pressable_scale.dart';
+import '../library/library_controller.dart';
 import '../library/library_models.dart';
+import '../library/library_sync_service.dart';
 import '../library/widgets/library_feedback.dart';
 import '../player/mock_playback_controller.dart';
 import 'widgets/theme_mode_selector.dart';
@@ -23,6 +26,7 @@ class SettingsScreen extends StatefulWidget {
   /// Creates a [SettingsScreen].
   const SettingsScreen({
     required this.controller,
+    this.libraryController,
     this.themeModeOverride,
     this.onThemeModeChangedOverride,
     this.currentLibraryViewState,
@@ -32,6 +36,9 @@ class SettingsScreen extends StatefulWidget {
 
   /// Shared playback and library controller supplying live track counts.
   final MockPlaybackController controller;
+
+  /// Optional library controller for real MediaStore rescanning.
+  final LibraryController? libraryController;
 
   /// Optional theme mode override when mounted outside [MelodicaShellScope].
   final ThemeMode? themeModeOverride;
@@ -60,16 +67,56 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _hasRescannedRecently = false;
 
-  /// Triggers a mock library rescan and surfaces floating feedback.
-  void _handleRescanLibrary(int trackCount) {
+  /// Triggers a real MediaStore rescan when [libraryController] is wired, or
+  /// surfaces mock rescan confirmation in standalone Phase 1 mode.
+  Future<void> _handleRescanLibrary(
+    int trackCount,
+    LibraryController? libraryController,
+  ) async {
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+
+    if (libraryController == null) {
+      setState(() {
+        _hasRescannedRecently = true;
+      });
+
+      final String trackWord = trackCount == 1 ? 'track' : 'tracks';
+      showFloatingLibrarySnackBar(
+        messenger,
+        'Scanned ${SettingsScreen.watchedFolderPath} - $trackCount local $trackWord',
+      );
+      return;
+    }
+
+    final LibrarySyncResult? result = await libraryController.rescanLibrary();
+
+    if (!mounted) {
+      return;
+    }
+
+    if (result == null) {
+      if (libraryController.permissionStatus != MediaPermissionStatus.granted) {
+        showFloatingLibrarySnackBar(
+          messenger,
+          'Grant audio permission to scan ${SettingsScreen.watchedFolderPath}',
+        );
+      } else if (libraryController.lastError != null) {
+        showFloatingLibrarySnackBar(
+          messenger,
+          'Could not scan ${SettingsScreen.watchedFolderPath}',
+        );
+      }
+      return;
+    }
+
     setState(() {
       _hasRescannedRecently = true;
     });
 
-    final String trackWord = trackCount == 1 ? 'track' : 'tracks';
+    final String trackWord = result.totalCount == 1 ? 'track' : 'tracks';
     showFloatingLibrarySnackBar(
-      ScaffoldMessenger.maybeOf(context),
-      'Scanned ${SettingsScreen.watchedFolderPath} - $trackCount local $trackWord',
+      messenger,
+      'Scanned ${SettingsScreen.watchedFolderPath} - ${result.totalCount} local $trackWord',
     );
   }
 
@@ -89,6 +136,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
     final MelodicaShellScope? shellScope = MelodicaShellScope.maybeOf(context);
+    final LibraryController? activeLibraryController =
+        widget.libraryController ?? shellScope?.libraryController;
     final ThemeMode activeThemeMode =
         widget.themeModeOverride ?? shellScope?.themeMode ?? ThemeMode.dark;
     final ValueChanged<ThemeMode> onThemeModeChanged =
@@ -119,8 +168,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           Expanded(
             child: ListenableBuilder(
-              listenable: widget.controller,
+              listenable: activeLibraryController == null
+                  ? widget.controller
+                  : Listenable.merge(<Listenable>[
+                      widget.controller,
+                      activeLibraryController,
+                    ]),
               builder: (BuildContext context, Widget? child) {
+                final bool isSyncing =
+                    activeLibraryController?.isSyncing ?? false;
                 final List<Track> tracks = widget.controller.tracks;
                 final int artistCount =
                     LibraryCatalog.groupArtists(tracks).length;
@@ -227,7 +283,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               'settings_rescan_library_row',
                             ),
                             semanticLabel: 'Rescan Library',
-                            onTap: () => _handleRescanLibrary(tracks.length),
+                            onTap: () => _handleRescanLibrary(
+                              tracks.length,
+                              activeLibraryController,
+                            ),
                             child: Padding(
                               padding: const EdgeInsets.all(MelodicaSpacing.md),
                               child: Row(
@@ -268,9 +327,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          _hasRescannedRecently
-                                              ? 'Up to date with ${SettingsScreen.watchedFolderPath}'
-                                              : 'Detect newly added or removed audio files',
+                                          isSyncing
+                                              ? 'Scanning ${SettingsScreen.watchedFolderPath}...'
+                                              : _hasRescannedRecently
+                                                  ? 'Up to date with ${SettingsScreen.watchedFolderPath}'
+                                                  : 'Detect newly added or removed audio files',
                                           style: MelodicaTypography.bodySmall
                                               .copyWith(
                                             color: colors.textSecondary,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
+import '../../../app/shell/melodica_shell_scope.dart';
 import '../../../app/theme/melodica_colors.dart';
 import '../../../app/theme/melodica_spacing.dart';
 import '../../../app/theme/melodica_typography.dart';
@@ -12,6 +13,7 @@ import '../../../core/widgets/melodica_bottom_sheet.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../player/mock_playback_controller.dart';
 import '../../playlists/widgets/add_to_playlist_sheet.dart';
+import '../library_controller.dart';
 import 'delete_track_dialog.dart';
 import 'library_feedback.dart';
 
@@ -21,10 +23,13 @@ Future<void> showTrackOverflowSheet({
   required BuildContext context,
   required Track track,
   required MockPlaybackController controller,
+  LibraryController? libraryController,
 }) {
   final NavigatorState rootNavigator =
       Navigator.of(context, rootNavigator: true);
   final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+  final LibraryController? resolvedLibraryController = libraryController ??
+      MelodicaShellScope.maybeOf(context)?.libraryController;
 
   return showMelodicaBottomSheet<void>(
     context: rootNavigator.context,
@@ -48,7 +53,25 @@ Future<void> showTrackOverflowSheet({
           showDeleteTrackDialog(
             context: rootNavigator.context,
             track: track,
-            onConfirmDelete: () {
+            onConfirmDelete: () async {
+              if (resolvedLibraryController != null) {
+                final bool deleted = await resolvedLibraryController
+                    .deleteTrackFromDevice(track);
+
+                if (deleted) {
+                  showFloatingLibrarySnackBar(
+                    messenger,
+                    'Deleted "${track.title}" from device',
+                  );
+                } else {
+                  showFloatingLibrarySnackBar(
+                    messenger,
+                    'Could not delete "${track.title}" from device',
+                  );
+                }
+                return;
+              }
+
               controller.removeTrack(track.id);
               showFloatingLibrarySnackBar(
                 messenger,

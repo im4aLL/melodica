@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../features/library/library_controller.dart';
 import '../theme/melodica_spacing.dart';
 
 /// Provides shell layout clearance metrics and theme controls to nested tab
@@ -12,12 +13,13 @@ import '../theme/melodica_spacing.dart';
 /// letting nested routes (such as Settings) read and update [themeMode] live.
 class MelodicaShellScope extends InheritedWidget {
   /// Creates a [MelodicaShellScope] with [bottomInset], optional [themeMode],
-  /// and optional [onThemeModeChanged].
+  /// optional [onThemeModeChanged], and optional [libraryController].
   const MelodicaShellScope({
     required this.bottomInset,
     required super.child,
     this.themeMode = ThemeMode.dark,
     this.onThemeModeChanged = _noopThemeModeChanged,
+    this.libraryController,
     super.key,
   });
 
@@ -36,6 +38,10 @@ class MelodicaShellScope extends InheritedWidget {
 
   /// Callback that updates the active app-wide [ThemeMode].
   final ValueChanged<ThemeMode> onThemeModeChanged;
+
+  /// Optional controller managing runtime permissions, MediaStore sync, and
+  /// device file deletion.
+  final LibraryController? libraryController;
 
   /// Computes the bottom clearance for [context], accounting for system bottom
   /// padding, soft keyboard view insets, and accessibility text scaling.
@@ -71,6 +77,7 @@ class MelodicaShellScope extends InheritedWidget {
   @override
   bool updateShouldNotify(covariant MelodicaShellScope oldWidget) {
     return oldWidget.bottomInset != bottomInset ||
-        oldWidget.themeMode != themeMode;
+        oldWidget.themeMode != themeMode ||
+        oldWidget.libraryController != libraryController;
   }
 }

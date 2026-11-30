@@ -23,6 +23,15 @@ class PlaylistStore {
   List<Playlist> get userPlaylists =>
       List<Playlist>.unmodifiable(_userPlaylists);
 
+  /// Replaces all stored user playlists with [playlists].
+  void replaceAll(List<Playlist> playlists) {
+    _userPlaylists
+      ..clear()
+      ..addAll(
+        playlists.where((Playlist item) => item.kind == PlaylistKind.user),
+      );
+  }
+
   /// Builds the 3 pinned smart lists derived from [tracks].
   List<Playlist> buildSmartLists(List<Track> tracks) {
     final DateTime anchor = DateTime(2026, 11, 29);

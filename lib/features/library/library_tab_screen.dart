@@ -7,6 +7,7 @@ import '../../app/theme/melodica_radii.dart';
 import '../../app/theme/melodica_spacing.dart';
 import '../../app/theme/melodica_typography.dart';
 import '../../core/models/track.dart';
+import '../../core/platform/media_storage/media_storage_models.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/widgets/translucent_surface.dart';
@@ -14,7 +15,9 @@ import '../player/mock_playback_controller.dart';
 import '../settings/settings_screen.dart';
 import 'album_detail_screen.dart';
 import 'artist_detail_screen.dart';
+import 'library_controller.dart';
 import 'library_models.dart';
+import 'library_sync_service.dart';
 import 'widgets/library_browse_cards.dart';
 import 'widgets/library_feedback.dart';
 import 'widgets/library_segment_switcher.dart';
@@ -29,12 +32,16 @@ class LibraryTabScreen extends StatefulWidget {
   /// Creates a [LibraryTabScreen].
   const LibraryTabScreen({
     required this.controller,
+    this.libraryController,
     this.onNavigateToDownloads,
     super.key,
   });
 
   /// Playback controller driving track playback, favorites, and mock library.
   final MockPlaybackController controller;
+
+  /// Optional library controller managing permissions and MediaStore sync.
+  final LibraryController? libraryController;
 
   /// Optional callback to switch to the Downloads tab from empty-state CTA.
   final VoidCallback? onNavigateToDownloads;
@@ -51,12 +58,81 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
   SongSortOrder _sortOrder = SongSortOrder.titleAsc;
   LibraryViewState _viewState = LibraryViewState.populated;
 
-  /// Displays mock rescan feedback in a floating snackbar.
-  void _handleRescan(int trackCount) {
+  /// Triggers a real MediaStore rescan when [libraryController] is wired, or
+  /// displays mock rescan feedback in Phase 1 standalone mode.
+  Future<void> _handleRescan(
+    int trackCount,
+    LibraryController? libraryController,
+  ) async {
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+
+    if (libraryController == null) {
+      final String trackWord = trackCount == 1 ? 'track' : 'tracks';
+      showFloatingLibrarySnackBar(
+        messenger,
+        'Scanned Music/Melodica/ - $trackCount local $trackWord',
+      );
+      return;
+    }
+
+    final LibrarySyncResult? result = await libraryController.rescanLibrary();
+
+    if (!mounted) {
+      return;
+    }
+
+    if (result == null) {
+      if (libraryController.permissionStatus != MediaPermissionStatus.granted) {
+        showFloatingLibrarySnackBar(
+          messenger,
+          'Audio permission is required to scan Music/Melodica/',
+        );
+      } else if (libraryController.lastError != null) {
+        showFloatingLibrarySnackBar(
+          messenger,
+          'Could not scan Music/Melodica/',
+        );
+      }
+      return;
+    }
+
+    final String trackWord = result.totalCount == 1 ? 'track' : 'tracks';
     showFloatingLibrarySnackBar(
-      ScaffoldMessenger.maybeOf(context),
-      'Scanned Music/Melodica/ - $trackCount local tracks',
+      messenger,
+      'Scanned Music/Melodica/ - ${result.totalCount} local $trackWord',
     );
+  }
+
+  /// Resolves the active [LibraryViewState] from preview overrides,
+  /// [libraryController] permission state, and current track count.
+  LibraryViewState _resolveEffectiveState({
+    required List<Track> tracks,
+    required LibraryController? libraryController,
+  }) {
+    if (_viewState != LibraryViewState.populated) {
+      return _viewState;
+    }
+
+    if (libraryController != null) {
+      if (!libraryController.hasInitialized) {
+        return tracks.isEmpty
+            ? LibraryViewState.emptyFolder
+            : LibraryViewState.populated;
+      }
+
+      switch (libraryController.permissionStatus) {
+        case MediaPermissionStatus.denied:
+          return LibraryViewState.permissionNeeded;
+        case MediaPermissionStatus.permanentlyDenied:
+          return LibraryViewState.permissionPermanentlyDenied;
+        case MediaPermissionStatus.granted:
+          break;
+      }
+    }
+
+    return tracks.isEmpty
+        ? LibraryViewState.emptyFolder
+        : LibraryViewState.populated;
   }
 
   /// Pushes [ArtistDetailScreen] inside the Library tab's nested navigator.
@@ -103,22 +179,34 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
   @override
   Widget build(BuildContext context) {
     final double bottomInset = MelodicaShellScope.bottomInsetOf(context);
+    final LibraryController? libraryController = widget.libraryController ??
+        MelodicaShellScope.maybeOf(context)?.libraryController;
+    final Listenable listenable = libraryController == null
+        ? widget.controller
+        : Listenable.merge(<Listenable>[widget.controller, libraryController]);
 
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: listenable,
       builder: (BuildContext context, Widget? child) {
         final List<Track> tracks = widget.controller.tracks;
-        final LibraryViewState effectiveState =
-            tracks.isEmpty && _viewState == LibraryViewState.populated
-                ? LibraryViewState.emptyFolder
-                : _viewState;
+        final bool isInitializing = _viewState == LibraryViewState.populated &&
+            libraryController != null &&
+            !libraryController.hasInitialized &&
+            tracks.isEmpty;
+        final LibraryViewState effectiveState = _resolveEffectiveState(
+          tracks: tracks,
+          libraryController: libraryController,
+        );
 
-        final String subtitle = switch (effectiveState) {
-          LibraryViewState.populated => '${tracks.length} local tracks',
-          LibraryViewState.emptyFolder => 'Music/Melodica/ is empty',
-          LibraryViewState.permissionNeeded => 'Permission required',
-          LibraryViewState.permissionPermanentlyDenied => 'Access denied',
-        };
+        final String trackWord = tracks.length == 1 ? 'track' : 'tracks';
+        final String subtitle = isInitializing
+            ? 'Checking library...'
+            : switch (effectiveState) {
+                LibraryViewState.populated => '${tracks.length} local $trackWord',
+                LibraryViewState.emptyFolder => 'Music/Melodica/ is empty',
+                LibraryViewState.permissionNeeded => 'Permission required',
+                LibraryViewState.permissionPermanentlyDenied => 'Access denied',
+              };
 
         return Column(
           children: <Widget>[
@@ -129,7 +217,7 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
                 _HeaderIconPill(
                   icon: Ionicons.refresh,
                   semanticLabel: 'Rescan Music/Melodica folder',
-                  onTap: () => _handleRescan(tracks.length),
+                  onTap: () => _handleRescan(tracks.length, libraryController),
                 ),
                 const SizedBox(width: MelodicaSpacing.xs),
                 _HeaderIconPill(
@@ -157,11 +245,14 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
                 ),
               ),
             Expanded(
-              child: _buildBody(
-                effectiveState: effectiveState,
-                tracks: tracks,
-                bottomInset: bottomInset,
-              ),
+              child: isInitializing
+                  ? const SizedBox.shrink()
+                  : _buildBody(
+                      effectiveState: effectiveState,
+                      tracks: tracks,
+                      bottomInset: bottomInset,
+                      libraryController: libraryController,
+                    ),
             ),
           ],
         );
@@ -174,6 +265,7 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
     required LibraryViewState effectiveState,
     required List<Track> tracks,
     required double bottomInset,
+    required LibraryController? libraryController,
   }) {
     return switch (effectiveState) {
       LibraryViewState.emptyFolder => LibraryEmptyFolderView(
@@ -192,26 +284,34 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
             setState(() {
               _viewState = LibraryViewState.populated;
             });
-            _handleRescan(tracks.length);
+            _handleRescan(tracks.length, libraryController);
           },
         ),
       LibraryViewState.permissionNeeded => LibraryPermissionView(
           isPermanentlyDenied: false,
           bottomInset: bottomInset,
           onPrimaryAction: () {
-            setState(() {
-              _viewState = LibraryViewState.populated;
-            });
+            if (libraryController != null) {
+              libraryController.requestPermission();
+            } else {
+              setState(() {
+                _viewState = LibraryViewState.populated;
+              });
+            }
           },
         ),
       LibraryViewState.permissionPermanentlyDenied => LibraryPermissionView(
           isPermanentlyDenied: true,
           bottomInset: bottomInset,
           onPrimaryAction: () {
-            showFloatingLibrarySnackBar(
-              ScaffoldMessenger.maybeOf(context),
-              'Android App Settings shortcut (mocked in Phase 1)',
-            );
+            if (libraryController != null) {
+              libraryController.openAppSettings();
+            } else {
+              showFloatingLibrarySnackBar(
+                ScaffoldMessenger.maybeOf(context),
+                'Android App Settings shortcut (mocked in Phase 1)',
+              );
+            }
           },
         ),
       LibraryViewState.populated => _buildPopulatedScrollView(

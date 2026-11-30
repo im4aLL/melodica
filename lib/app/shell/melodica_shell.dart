@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/downloads/downloads_tab_screen.dart';
+import '../../features/library/library_controller.dart';
 import '../../features/library/library_tab_screen.dart';
 import '../../features/player/mock_playback_controller.dart';
 import '../../features/player/widgets/mini_player.dart';
@@ -23,6 +24,7 @@ class MelodicaShell extends StatefulWidget {
     required this.controller,
     required this.themeMode,
     required this.onThemeModeChanged,
+    this.libraryController,
     super.key,
   });
 
@@ -35,13 +37,18 @@ class MelodicaShell extends StatefulWidget {
   /// Callback to update the active app-wide [ThemeMode].
   final ValueChanged<ThemeMode> onThemeModeChanged;
 
+  /// Optional controller managing runtime permissions, MediaStore sync, and
+  /// device file deletion.
+  final LibraryController? libraryController;
+
   @override
   State<MelodicaShell> createState() => _MelodicaShellState();
 }
 
 /// Manages active tab selection, per-tab [NavigatorState] keys, and back-stack
 /// observability for [PopScope].
-class _MelodicaShellState extends State<MelodicaShell> {
+class _MelodicaShellState extends State<MelodicaShell>
+    with WidgetsBindingObserver {
   MelodicaTab _activeTab = MelodicaTab.library;
   final ValueNotifier<bool> _activeTabCanPop = ValueNotifier<bool>(false);
 
@@ -60,7 +67,40 @@ class _MelodicaShellState extends State<MelodicaShell> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _triggerInitialSync();
+  }
+
+  @override
+  void didUpdateWidget(covariant MelodicaShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.libraryController != oldWidget.libraryController) {
+      _triggerInitialSync();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.libraryController?.refreshPermissionOnResume();
+    }
+  }
+
+  /// Triggers the initial SQLite load and lightweight MediaStore sync on launch.
+  void _triggerInitialSync() {
+    final LibraryController? libraryController = widget.libraryController;
+
+    if (libraryController != null && !libraryController.hasInitialized) {
+      libraryController.initializeAndSync();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _activeTabCanPop.dispose();
     super.dispose();
   }
@@ -149,6 +189,7 @@ class _MelodicaShellState extends State<MelodicaShell> {
               bottomInset: bottomClearance,
               themeMode: widget.themeMode,
               onThemeModeChanged: widget.onThemeModeChanged,
+              libraryController: widget.libraryController,
               child: IndexedStack(
                 index: _activeTab.index,
                 children: MelodicaTab.values.map((MelodicaTab tab) {

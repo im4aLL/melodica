@@ -1,0 +1,260 @@
+import 'package:flutter/foundation.dart';
+
+import '../../core/database/playlist_repository.dart';
+import '../../core/database/track_repository.dart';
+import '../../core/models/playlist.dart';
+import '../../core/models/track.dart';
+import '../../core/platform/media_storage/media_storage_gateway.dart';
+import '../../core/platform/media_storage/media_storage_models.dart';
+import '../player/mock_playback_controller.dart';
+import 'library_sync_service.dart';
+
+/// Coordinates runtime media permissions, MediaStore library synchronization,
+/// SQLite persistence, and confirmed device file deletion for the UI layer.
+class LibraryController extends ChangeNotifier {
+  /// Creates a [LibraryController].
+  LibraryController({
+    required this._mediaStorageGateway,
+    required this._syncService,
+    required this._trackRepository,
+    required this._playlistRepository,
+    required this._playbackController,
+    MediaPermissionStatus initialPermissionStatus =
+        MediaPermissionStatus.denied,
+  }) : _permissionStatus = initialPermissionStatus;
+
+  final MediaStorageGateway _mediaStorageGateway;
+  final LibrarySyncService _syncService;
+  final TrackRepository _trackRepository;
+  final PlaylistRepository _playlistRepository;
+  final MockPlaybackController _playbackController;
+
+  MediaPermissionStatus _permissionStatus;
+  bool _isSyncing = false;
+  bool _hasInitialized = false;
+  bool _disposed = false;
+  LibrarySyncResult? _lastSyncResult;
+  String? _lastError;
+  Future<void>? _activeInitFuture;
+  Future<LibrarySyncResult?>? _activeSyncFuture;
+
+  /// Current audio storage permission status.
+  MediaPermissionStatus get permissionStatus => _permissionStatus;
+
+  /// Whether a MediaStore scan/sync is currently in progress.
+  bool get isSyncing => _isSyncing;
+
+  /// Whether [initializeAndSync] has completed at least once.
+  bool get hasInitialized => _hasInitialized;
+
+  /// Result of the most recent completed sync pass, if any.
+  LibrarySyncResult? get lastSyncResult => _lastSyncResult;
+
+  /// Last error message surfaced during permission checks or sync, if any.
+  String? get lastError => _lastError;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  /// Loads cached SQLite tracks and playlists, checks runtime audio
+  /// permission, and triggers a lightweight automatic sync when granted.
+  Future<void> initializeAndSync() async {
+    final Future<void>? inFlight = _activeInitFuture;
+
+    if (inFlight != null) {
+      return inFlight;
+    }
+
+    final Future<void> future = _initializeAndSyncInternal();
+    _activeInitFuture = future;
+
+    try {
+      await future;
+    } finally {
+      _activeInitFuture = null;
+    }
+  }
+
+  /// Performs the guarded initial SQLite load, permission check, and sync.
+  Future<void> _initializeAndSyncInternal() async {
+    await _loadFromDatabase();
+
+    try {
+      final MediaPermissionStatus status =
+          await _mediaStorageGateway.checkPermissionStatus();
+      _permissionStatus = status;
+      _hasInitialized = true;
+      _lastError = null;
+      _safeNotify();
+
+      if (status == MediaPermissionStatus.granted) {
+        await rescanLibrary();
+      }
+    } catch (error) {
+      _hasInitialized = true;
+      _lastError = error.toString();
+      _safeNotify();
+    }
+  }
+
+  /// Prompts the user for runtime audio permission and immediately syncs
+  /// `Music/Melodica/` if access is granted.
+  Future<MediaPermissionStatus> requestPermission() async {
+    try {
+      final MediaPermissionStatus status =
+          await _mediaStorageGateway.requestPermission();
+      _permissionStatus = status;
+      _lastError = null;
+      _safeNotify();
+
+      if (status == MediaPermissionStatus.granted) {
+        await rescanLibrary();
+      }
+
+      return status;
+    } catch (error) {
+      _lastError = error.toString();
+      _safeNotify();
+      return _permissionStatus;
+    }
+  }
+
+  /// Opens the operating system's App Settings page for manual permission
+  /// recovery.
+  Future<bool> openAppSettings() {
+    return _mediaStorageGateway.openAppPermissionSettings();
+  }
+
+  /// Re-checks permission status when the app returns to the foreground and
+  /// triggers a sync if permission was newly granted in OS settings.
+  Future<void> refreshPermissionOnResume() async {
+    try {
+      final MediaPermissionStatus previous = _permissionStatus;
+      final MediaPermissionStatus current =
+          await _mediaStorageGateway.checkPermissionStatus();
+      _permissionStatus = current;
+      _safeNotify();
+
+      if (previous != MediaPermissionStatus.granted &&
+          current == MediaPermissionStatus.granted) {
+        await rescanLibrary();
+      }
+    } catch (error) {
+      _lastError = error.toString();
+      _safeNotify();
+    }
+  }
+
+  /// Runs a full `Music/Melodica/` MediaStore scan and SQLite sync when
+  /// permission is granted, returning `null` if permission is not granted.
+  Future<LibrarySyncResult?> rescanLibrary() async {
+    final Future<LibrarySyncResult?>? inFlight = _activeSyncFuture;
+
+    if (inFlight != null) {
+      return inFlight;
+    }
+
+    final Future<LibrarySyncResult?> future = _rescanInternal();
+    _activeSyncFuture = future;
+
+    try {
+      return await future;
+    } finally {
+      _activeSyncFuture = null;
+    }
+  }
+
+  /// Deletes [track] from device storage via MediaStore and removes its SQLite
+  /// `tracks` and `playlist_tracks` records when deletion succeeds.
+  Future<bool> deleteTrackFromDevice(Track track) async {
+    try {
+      final bool deleted = await _syncService.deleteTrackFromDevice(track);
+
+      if (!deleted) {
+        return false;
+      }
+
+      _playbackController.removeTrack(track.id);
+      await _loadPlaylistsIntoController();
+      _safeNotify();
+      return true;
+    } catch (error) {
+      _lastError = error.toString();
+      _safeNotify();
+      return false;
+    }
+  }
+
+  /// Performs the guarded rescan + SQLite sync operation.
+  Future<LibrarySyncResult?> _rescanInternal() async {
+    try {
+      final MediaPermissionStatus status =
+          await _mediaStorageGateway.checkPermissionStatus();
+      _permissionStatus = status;
+
+      if (status != MediaPermissionStatus.granted) {
+        _safeNotify();
+        return null;
+      }
+
+      _isSyncing = true;
+      _lastError = null;
+      _safeNotify();
+
+      final LibrarySyncResult result = await _syncService.sync();
+      final List<Playlist> playlists =
+          await _playlistRepository.getAllPlaylists();
+
+      _playbackController.replaceLibrary(
+        tracks: result.tracks,
+        playlists: playlists,
+      );
+      _lastSyncResult = result;
+      _isSyncing = false;
+      _safeNotify();
+      return result;
+    } catch (error) {
+      _isSyncing = false;
+      _lastError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Loads cached tracks and playlists from SQLite into [_playbackController].
+  Future<void> _loadFromDatabase() async {
+    try {
+      final List<Track> tracks = await _trackRepository.getAllTracks();
+      final List<Playlist> playlists =
+          await _playlistRepository.getAllPlaylists();
+      _playbackController.replaceLibrary(tracks: tracks, playlists: playlists);
+    } catch (_) {
+      // Ignore initial cache load errors when database is not yet populated.
+    }
+  }
+
+  /// Reloads playlists from SQLite into [_playbackController] after track
+  /// deletions cascade through `playlist_tracks`.
+  Future<void> _loadPlaylistsIntoController() async {
+    try {
+      final List<Playlist> playlists =
+          await _playlistRepository.getAllPlaylists();
+      _playbackController.replaceLibrary(
+        tracks: _playbackController.tracks,
+        playlists: playlists,
+      );
+    } catch (_) {
+      // Keep existing in-memory state if reload fails.
+    }
+  }
+
+  /// Calls [notifyListeners] only when this controller has not been disposed.
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+}
