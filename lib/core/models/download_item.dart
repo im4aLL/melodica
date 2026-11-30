@@ -28,8 +28,10 @@ class DownloadItem {
     required this.status,
     required this.suggestedFileName,
     required this.createdAt,
+    this.stagingPath,
     this.title,
     this.artist,
+    this.albumArtist,
     this.album,
     this.progress = 0.0,
     this.bytesReceived = 0,
@@ -46,6 +48,9 @@ class DownloadItem {
   /// Current download lifecycle status.
   final DownloadStatus status;
 
+  /// Optional app-private staging file path while downloading or awaiting save.
+  final String? stagingPath;
+
   /// Derived default filename (with audio extension) for saving.
   final String suggestedFileName;
 
@@ -54,6 +59,9 @@ class DownloadItem {
 
   /// Auto-read or edited artist name.
   final String? artist;
+
+  /// Auto-read or edited album artist name.
+  final String? albumArtist;
 
   /// Auto-read or edited album name.
   final String? album;
@@ -78,9 +86,13 @@ class DownloadItem {
     String? id,
     String? url,
     DownloadStatus? status,
+    String? stagingPath,
+    bool clearStagingPath = false,
     String? suggestedFileName,
     String? title,
     String? artist,
+    String? albumArtist,
+    bool clearAlbumArtist = false,
     String? album,
     double? progress,
     int? bytesReceived,
@@ -94,9 +106,11 @@ class DownloadItem {
       id: id ?? this.id,
       url: url ?? this.url,
       status: status ?? this.status,
+      stagingPath: clearStagingPath ? null : (stagingPath ?? this.stagingPath),
       suggestedFileName: suggestedFileName ?? this.suggestedFileName,
       title: title ?? this.title,
       artist: artist ?? this.artist,
+      albumArtist: clearAlbumArtist ? null : (albumArtist ?? this.albumArtist),
       album: album ?? this.album,
       progress: progress ?? this.progress,
       bytesReceived: bytesReceived ?? this.bytesReceived,
