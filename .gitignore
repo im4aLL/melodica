@@ -49,3 +49,4 @@ app.*.map.json
 
 # Local reference SQLite database
 /melodica.db
+/releases
