@@ -33,7 +33,7 @@ class DownloadItemRow extends StatelessWidget {
   /// Callback invoked when Retry is tapped on a cancelled or failed download.
   final VoidCallback onRetry;
 
-  /// Callback invoked when Dismiss is tapped on a finished/stopped item.
+  /// Callback invoked when Dismiss or Discard is tapped on a download item.
   final VoidCallback onDismiss;
 
   /// Maps [status] to a readable label and semantic badge color.
@@ -211,23 +211,28 @@ class DownloadItemRow extends StatelessWidget {
     );
   }
 
-  /// Builds the filename preview and highlighted Review & Save button.
+  /// Builds the filename preview with Discard and Review & Save actions.
   Widget _buildReadyToSaveSection(MelodicaColors colors) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         const SizedBox(height: MelodicaSpacing.sm),
+        Text(
+          item.suggestedFileName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: MelodicaTypography.bodySmall.copyWith(
+            color: colors.textMuted,
+          ),
+        ),
+        const SizedBox(height: MelodicaSpacing.sm),
         Row(
+          mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
-            Expanded(
-              child: Text(
-                item.suggestedFileName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: MelodicaTypography.bodySmall.copyWith(
-                  color: colors.textMuted,
-                ),
-              ),
+            _SecondaryActionChip(
+              label: 'Discard',
+              icon: Ionicons.trashOutline,
+              onTap: onDismiss,
             ),
             const SizedBox(width: MelodicaSpacing.sm),
             PressableScale(

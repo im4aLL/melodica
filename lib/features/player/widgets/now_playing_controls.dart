@@ -385,7 +385,8 @@ class _ModeToggleIconButton extends StatelessWidget {
   }
 }
 
-/// Bottom action bar providing Add to Playlist and Up Next queue triggers.
+/// Subtle borderless bottom utility bar providing Add to Playlist and Up Next
+/// queue triggers.
 class NowPlayingFooterActions extends StatelessWidget {
   /// Creates a [NowPlayingFooterActions] bar.
   const NowPlayingFooterActions({
@@ -414,35 +415,31 @@ class NowPlayingFooterActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color playlistForeground =
+        canAddToPlaylist ? atmosphere.textSecondary : atmosphere.textMuted;
+
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
-        Expanded(
+        Flexible(
           child: PressableScale(
             semanticLabel: 'Add to Playlist',
             onTap: canAddToPlaylist ? onAddToPlaylist : null,
             child: Container(
               key: const ValueKey<String>('now_playing_add_to_playlist_button'),
-              height: 44,
+              constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(
-                horizontal: MelodicaSpacing.sm,
+                horizontal: MelodicaSpacing.xs,
+                vertical: MelodicaSpacing.xs,
               ),
-              decoration: BoxDecoration(
-                color: atmosphere.controlSurface,
-                borderRadius: MelodicaRadii.pillRadius,
-                border: Border.all(
-                  color: atmosphere.controlBorder,
-                  width: MelodicaSpacing.hairline,
-                ),
-              ),
+              color: Colors.transparent,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
                     Ionicons.addCircleOutline,
-                    size: 18,
-                    color: canAddToPlaylist
-                        ? atmosphere.textPrimary
-                        : atmosphere.textMuted,
+                    size: 19,
+                    color: playlistForeground,
                   ),
                   const SizedBox(width: MelodicaSpacing.xs),
                   Flexible(
@@ -451,9 +448,7 @@ class NowPlayingFooterActions extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MelodicaTypography.labelMedium.copyWith(
-                        color: canAddToPlaylist
-                            ? atmosphere.textPrimary
-                            : atmosphere.textMuted,
+                        color: playlistForeground,
                       ),
                     ),
                   ),
@@ -462,32 +457,26 @@ class NowPlayingFooterActions extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: MelodicaSpacing.sm),
-        Expanded(
+        const SizedBox(width: MelodicaSpacing.md),
+        Flexible(
           child: PressableScale(
             semanticLabel: 'Up Next',
             onTap: onOpenUpNext,
             child: Container(
               key: const ValueKey<String>('now_playing_up_next_button'),
-              height: 44,
+              constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(
-                horizontal: MelodicaSpacing.sm,
+                horizontal: MelodicaSpacing.xs,
+                vertical: MelodicaSpacing.xs,
               ),
-              decoration: BoxDecoration(
-                color: atmosphere.controlSurface,
-                borderRadius: MelodicaRadii.pillRadius,
-                border: Border.all(
-                  color: atmosphere.controlBorder,
-                  width: MelodicaSpacing.hairline,
-                ),
-              ),
+              color: Colors.transparent,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
                     Ionicons.listOutline,
-                    size: 18,
-                    color: atmosphere.textPrimary,
+                    size: 19,
+                    color: atmosphere.textSecondary,
                   ),
                   const SizedBox(width: MelodicaSpacing.xs),
                   Flexible(
@@ -496,7 +485,7 @@ class NowPlayingFooterActions extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MelodicaTypography.labelMedium.copyWith(
-                        color: atmosphere.textPrimary,
+                        color: atmosphere.textSecondary,
                       ),
                     ),
                   ),

@@ -16,6 +16,7 @@ import '../../core/widgets/pressable_scale.dart';
 import '../library/library_controller.dart';
 import '../library/widgets/library_feedback.dart';
 import 'downloads_controller.dart';
+import 'widgets/discard_download_dialog.dart';
 import 'widgets/download_item_row.dart';
 import 'widgets/download_url_input.dart';
 import 'widgets/review_and_save_sheet.dart';
@@ -178,6 +179,26 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
     _urlFocusNode.unfocus();
   }
 
+  /// Prompts for confirmation and discards a staged [item] when confirmed.
+  Future<bool> _handleDiscardDownload(DownloadItem item) async {
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+    final bool confirmed = await showDiscardDownloadDialog(
+      context: context,
+      item: item,
+    );
+
+    if (!confirmed || !mounted) {
+      return false;
+    }
+
+    _controller.dismissDownload(item.id);
+    showFloatingLibrarySnackBar(
+      messenger,
+      'Discarded "${item.title ?? item.suggestedFileName}".',
+    );
+    return true;
+  }
+
   /// Opens the Review & Save bottom sheet for [item].
   Future<void> _handleOpenReviewSheet(DownloadItem item) {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
@@ -188,6 +209,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
       context: context,
       item: item,
       loadStagingMetadata: _controller.readStagingMetadata,
+      onDiscard: () => _handleDiscardDownload(item),
       onSave: ({
         required String title,
         required String artist,
@@ -326,7 +348,13 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
           onCancel: () => _controller.cancelDownload(item.id),
           onReviewAndSave: () => _handleOpenReviewSheet(item),
           onRetry: () => _controller.retryDownload(item.id),
-          onDismiss: () => _controller.dismissDownload(item.id),
+          onDismiss: () {
+            if (item.status == DownloadStatus.readyToSave) {
+              unawaited(_handleDiscardDownload(item));
+            } else {
+              _controller.dismissDownload(item.id);
+            }
+          },
         );
       },
     );

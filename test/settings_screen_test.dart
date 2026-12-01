@@ -5,6 +5,7 @@ import 'package:ionicons/ionicons.dart';
 import 'package:melodica/app/melodica_app.dart';
 import 'package:melodica/app/shell/melodica_bottom_nav_bar.dart';
 import 'package:melodica/app/theme/melodica_theme.dart';
+import 'package:melodica/features/player/mock_playback_controller.dart';
 import 'package:melodica/features/settings/settings_screen.dart';
 
 void main() {
@@ -42,6 +43,10 @@ void main() {
 
         expect(aboutHeading, findsOneWidget);
         expect(find.text('v${SettingsScreen.appVersion}'), findsOneWidget);
+        expect(find.text('Website'), findsOneWidget);
+        expect(find.text('melodica.habibhadi.com'), findsOneWidget);
+        expect(find.text('GitHub'), findsOneWidget);
+        expect(find.text('github.com/im4aLL/melodica'), findsOneWidget);
         expect(find.text('Android Auto (Sideloaded APK)'), findsOneWidget);
         expect(
           find.textContaining('Unknown sources'),
@@ -150,6 +155,55 @@ void main() {
 
       expect(find.byType(SettingsScreen), findsNothing);
       expect(find.text('Library'), findsWidgets);
+    });
+
+    testWidgets('launches Website and GitHub URLs from About section',
+        (WidgetTester tester) async {
+      final MockPlaybackController controller = MockPlaybackController();
+      addTearDown(controller.dispose);
+      final List<Uri> launchedUris = <Uri>[];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: MelodicaTheme.dark(),
+          home: SettingsScreen(
+            controller: controller,
+            onLaunchUrlOverride: (Uri uri) async {
+              launchedUris.add(uri);
+              return true;
+            },
+          ),
+        ),
+      );
+
+      final Finder scrollable = find.descendant(
+        of: find.byKey(const PageStorageKey<String>('settings_screen_scroll')),
+        matching: find.byType(Scrollable),
+      );
+      final Finder websiteRow = find.byKey(
+        const ValueKey<String>('settings_website_row'),
+      );
+      final Finder githubRow = find.byKey(
+        const ValueKey<String>('settings_github_row'),
+      );
+
+      await tester.scrollUntilVisible(websiteRow, 240, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(websiteRow);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(githubRow, 240, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(githubRow);
+      await tester.pumpAndSettle();
+
+      expect(
+        launchedUris,
+        <Uri>[
+          Uri.parse(SettingsScreen.websiteUrl),
+          Uri.parse(SettingsScreen.githubUrl),
+        ],
+      );
     });
 
     test('systemOverlayStyleFor produces contrasting status & nav bar icons',

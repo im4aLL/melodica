@@ -36,11 +36,19 @@ typedef StagingMetadataLoader = Future<ExtractedAudioMetadata?> Function(
   String? stagingPath,
 );
 
+/// Optional callback invoked when the user chooses to discard the staged
+/// download from within the Review & Save sheet.
+///
+/// Returns `true` when the download was confirmed and discarded so the sheet
+/// should close.
+typedef DiscardDownloadCallback = Future<bool> Function();
+
 /// Opens the Review & Save metadata editing bottom sheet for [item].
 Future<void> showReviewAndSaveSheet({
   required BuildContext context,
   required DownloadItem item,
   required SaveReviewedMetadataCallback onSave,
+  DiscardDownloadCallback? onDiscard,
   StagingMetadataLoader? loadStagingMetadata,
   MusicBrainzLookupClient? lookupClient,
 }) {
@@ -52,6 +60,7 @@ Future<void> showReviewAndSaveSheet({
       return _ReviewAndSaveSheetBody(
         item: item,
         onSave: onSave,
+        onDiscard: onDiscard,
         loadStagingMetadata: loadStagingMetadata,
         lookupClient: lookupClient,
       );
@@ -65,12 +74,14 @@ class _ReviewAndSaveSheetBody extends StatefulWidget {
   const _ReviewAndSaveSheetBody({
     required this.item,
     required this.onSave,
+    this.onDiscard,
     this.loadStagingMetadata,
     this.lookupClient,
   });
 
   final DownloadItem item;
   final SaveReviewedMetadataCallback onSave;
+  final DiscardDownloadCallback? onDiscard;
   final StagingMetadataLoader? loadStagingMetadata;
   final MusicBrainzLookupClient? lookupClient;
 
@@ -93,6 +104,9 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
   String? _fileNameError;
   String? _saveError;
   bool _isSaving = false;
+  bool _isDiscarding = false;
+
+  bool get _isBusy => _isSaving || _isDiscarding;
 
   @override
   void initState() {
@@ -185,7 +199,7 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
 
   /// Validates the edited filename and commits metadata via [widget.onSave].
   Future<void> _handleSave() async {
-    if (_isSaving) {
+    if (_isBusy) {
       return;
     }
 
@@ -340,14 +354,68 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
     );
   }
 
-  /// Builds the pinned Cancel and Save action buttons.
+  /// Invokes [widget.onDiscard] and closes the sheet when the user confirms.
+  Future<void> _handleDiscard() async {
+    final DiscardDownloadCallback? onDiscard = widget.onDiscard;
+    if (onDiscard == null || _isBusy) {
+      return;
+    }
+
+    setState(() {
+      _isDiscarding = true;
+    });
+
+    final bool discarded = await onDiscard();
+    if (!mounted) {
+      return;
+    }
+
+    if (discarded) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    setState(() {
+      _isDiscarding = false;
+    });
+  }
+
+  /// Builds the pinned Discard (when supported), Cancel, and Save buttons.
   Widget _buildActionButtons(MelodicaColors colors) {
     return Row(
       children: <Widget>[
+        if (widget.onDiscard != null) ...<Widget>[
+          Tooltip(
+            message: 'Discard download',
+            child: PressableScale(
+              semanticLabel: 'Discard download',
+              onTap: _isBusy ? null : () => unawaited(_handleDiscard()),
+              child: Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.error.withValues(alpha: 0.12),
+                  borderRadius: MelodicaRadii.pillRadius,
+                  border: Border.all(
+                    color: colors.error.withValues(alpha: 0.3),
+                    width: MelodicaSpacing.hairline,
+                  ),
+                ),
+                child: Icon(
+                  Ionicons.trashOutline,
+                  size: 18,
+                  color: colors.error,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: MelodicaSpacing.sm),
+        ],
         Expanded(
           child: PressableScale(
             semanticLabel: 'Cancel',
-            onTap: _isSaving ? null : () => Navigator.of(context).pop(),
+            onTap: _isBusy ? null : () => Navigator.of(context).pop(),
             child: Container(
               height: 46,
               alignment: Alignment.center,
@@ -372,12 +440,12 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
         Expanded(
           child: PressableScale(
             semanticLabel: 'Save',
-            onTap: _isSaving ? null : () => unawaited(_handleSave()),
+            onTap: _isBusy ? null : () => unawaited(_handleSave()),
             child: Container(
               height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: _isSaving
+                color: _isBusy
                     ? colors.accent.withValues(alpha: 0.65)
                     : colors.accent,
                 borderRadius: MelodicaRadii.pillRadius,
@@ -400,7 +468,7 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
     final MelodicaColors colors = context.melodicaColors;
 
     return PopScope(
-      canPop: !_isSaving,
+      canPop: !_isBusy,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -420,7 +488,7 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
                       titleController: _titleController,
                       artistController: _artistController,
                       lookupClient: widget.lookupClient,
-                      enabled: !_isSaving,
+                      enabled: !_isBusy,
                       onApplyMatch: (MusicBrainzMatch match) {
                         setState(() {
                           _titleController.text = match.title;

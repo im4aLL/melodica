@@ -267,7 +267,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                   BoxConstraints constraints,
                                 ) {
                                   final double maxArtworkByHeight =
-                                      (constraints.maxHeight - 384)
+                                      (constraints.maxHeight - 404)
                                           .clamp(132.0, 320.0);
                                   final double maxArtworkByWidth =
                                       (constraints.maxWidth -
@@ -408,7 +408,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                             ),
                                                 ),
                                                 const SizedBox(
-                                                  height: MelodicaSpacing.md,
+                                                  height: MelodicaSpacing.xs,
                                                 ),
                                                 NowPlayingSeekBar(
                                                   position: widget
@@ -444,7 +444,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                       .cycleRepeatMode,
                                                 ),
                                                 const SizedBox(
-                                                  height: MelodicaSpacing.md,
+                                                  height: MelodicaSpacing.xl,
                                                 ),
                                                 NowPlayingFooterActions(
                                                   atmosphere: atmosphere,
@@ -462,7 +462,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                   ),
                                                 ),
                                                 const SizedBox(
-                                                  height: MelodicaSpacing.sm,
+                                                  height: MelodicaSpacing.md,
                                                 ),
                                               ],
                                             ),

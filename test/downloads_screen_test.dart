@@ -811,5 +811,120 @@ void main() {
 
       expect(find.text('Save'), findsNothing);
     });
+
+    testWidgets(
+        'readyToSave row Discard asks for confirmation and removes item on confirm',
+        (WidgetTester tester) async {
+      final DownloadsController controller = DownloadsController(
+        initialItems: <DownloadItem>[
+          DownloadItem(
+            id: 'dl_ready_discard',
+            url: 'https://cdn.example.org/audio/unwanted_track.mp3',
+            status: DownloadStatus.readyToSave,
+            suggestedFileName: 'unwanted_track.mp3',
+            title: 'Unwanted Track',
+            progress: 1.0,
+            bytesReceived: 2048,
+            totalBytes: 2048,
+            createdAt: DateTime(2026, 12, 1),
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(DownloadsTabScreen(controller: controller)),
+      );
+
+      expect(find.text('Discard'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      // Confirmation dialog opens instead of Review & Save sheet.
+      expect(find.text('Discard Download?'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+
+      // Cancelling preserves the item.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard Download?'), findsNothing);
+      expect(controller.items, hasLength(1));
+
+      // Confirming removes the item and shows feedback.
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Discard'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.items, isEmpty);
+      expect(find.byType(EmptyErrorState), findsOneWidget);
+      expect(find.text('Discarded "Unwanted Track".'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Review & Save sheet Discard confirms, closes sheet, and removes item',
+        (WidgetTester tester) async {
+      final DownloadsController controller = DownloadsController(
+        initialItems: <DownloadItem>[
+          DownloadItem(
+            id: 'dl_sheet_discard',
+            url: 'https://cdn.example.org/audio/wrong_mix.mp3',
+            status: DownloadStatus.readyToSave,
+            suggestedFileName: 'wrong_mix.mp3',
+            title: 'Wrong Mix',
+            progress: 1.0,
+            bytesReceived: 4096,
+            totalBytes: 4096,
+            createdAt: DateTime(2026, 12, 1),
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(DownloadsTabScreen(controller: controller)),
+      );
+
+      await tester.tap(find.text('Review & Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save'), findsOneWidget);
+
+      // Tapping Discard inside the sheet opens confirmation dialog; Cancel keeps sheet open.
+      await tester.tap(find.byTooltip('Discard download'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard Download?'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Cancel'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Discard Download?'), findsNothing);
+      expect(find.text('Save'), findsOneWidget);
+      expect(controller.items, hasLength(1));
+
+      // Confirming Discard closes the sheet and removes the item.
+      await tester.tap(find.byTooltip('Discard download'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Discard'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Save'), findsNothing);
+      expect(controller.items, isEmpty);
+      expect(find.byType(EmptyErrorState), findsOneWidget);
+      expect(find.text('Discarded "Wrong Mix".'), findsOneWidget);
+    });
   });
 }

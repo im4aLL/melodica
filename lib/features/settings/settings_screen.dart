@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ionicons/ionicons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/shell/melodica_shell_scope.dart';
 import '../../app/theme/melodica_colors.dart';
@@ -29,6 +31,7 @@ class SettingsScreen extends StatefulWidget {
     this.libraryController,
     this.themeModeOverride,
     this.onThemeModeChangedOverride,
+    this.onLaunchUrlOverride,
     super.key,
   });
 
@@ -44,11 +47,20 @@ class SettingsScreen extends StatefulWidget {
   /// Optional theme change callback when mounted outside [MelodicaShellScope].
   final ValueChanged<ThemeMode>? onThemeModeChangedOverride;
 
+  /// Optional URL launcher override for tests.
+  final Future<bool> Function(Uri uri)? onLaunchUrlOverride;
+
   /// Watched local storage directory displayed in the Library section.
   static const String watchedFolderPath = 'Music/Melodica/';
 
   /// Current v1 application version matching `pubspec.yaml`.
   static const String appVersion = '1.0.0';
+
+  /// Official Melodica project website URL.
+  static const String websiteUrl = 'https://melodica.habibhadi.com';
+
+  /// Official Melodica GitHub repository URL.
+  static const String githubUrl = 'https://github.com/im4aLL/melodica';
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -108,6 +120,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showFloatingLibrarySnackBar(
       messenger,
       'Scanned ${SettingsScreen.watchedFolderPath} - ${result.totalCount} local $trackWord',
+    );
+  }
+
+  /// Opens an external [url] in the system browser, showing feedback if
+  /// launching fails.
+  Future<void> _handleOpenUrl(String url) async {
+    final Uri uri = Uri.parse(url);
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+    bool launched = false;
+
+    try {
+      if (widget.onLaunchUrlOverride != null) {
+        launched = await widget.onLaunchUrlOverride!(uri);
+      } else {
+        launched = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
+      }
+    } on PlatformException {
+      launched = false;
+    }
+
+    if (!mounted || launched) {
+      return;
+    }
+
+    showFloatingLibrarySnackBar(
+      messenger,
+      'Could not open $url',
     );
   }
 
@@ -422,6 +464,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             height: MelodicaSpacing.hairline,
                             color: colors.borderHairline,
                           ),
+                          _SettingsLinkRow(
+                            rowKey: const ValueKey<String>(
+                              'settings_website_row',
+                            ),
+                            icon: Ionicons.globeOutline,
+                            title: 'Website',
+                            subtitle: 'melodica.habibhadi.com',
+                            onTap: () =>
+                                _handleOpenUrl(SettingsScreen.websiteUrl),
+                          ),
+                          Divider(
+                            height: MelodicaSpacing.hairline,
+                            color: colors.borderHairline,
+                          ),
+                          _SettingsLinkRow(
+                            rowKey: const ValueKey<String>(
+                              'settings_github_row',
+                            ),
+                            icon: Ionicons.logoGithub,
+                            title: 'GitHub',
+                            subtitle: 'github.com/im4aLL/melodica',
+                            onTap: () =>
+                                _handleOpenUrl(SettingsScreen.githubUrl),
+                          ),
+                          Divider(
+                            height: MelodicaSpacing.hairline,
+                            color: colors.borderHairline,
+                          ),
                           const _AndroidAutoNoteBlock(),
                         ],
                       ),
@@ -555,6 +625,86 @@ class _SettingsInfoRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Interactive external link row inside the About card.
+class _SettingsLinkRow extends StatelessWidget {
+  /// Creates a [_SettingsLinkRow].
+  const _SettingsLinkRow({
+    required this.rowKey,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final Key rowKey;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final MelodicaColors colors = context.melodicaColors;
+
+    return PressableScale(
+      key: rowKey,
+      semanticLabel: '$title, $subtitle',
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(MelodicaSpacing.md),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colors.surfaceElevated,
+                borderRadius: MelodicaRadii.artwork,
+                border: Border.all(
+                  color: colors.borderHairline,
+                  width: MelodicaSpacing.hairline,
+                ),
+              ),
+              child: Icon(
+                icon,
+                size: 18,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: MelodicaSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: MelodicaTypography.titleMedium.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: MelodicaTypography.bodySmall.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: MelodicaSpacing.xs),
+            Icon(
+              Ionicons.openOutline,
+              size: 18,
+              color: colors.textMuted,
+            ),
+          ],
+        ),
       ),
     );
   }
