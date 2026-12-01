@@ -18,6 +18,15 @@
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif; --font-body: "Onest", ui-sans-serif, sans-serif;
   --font-outlier: "JetBrains Mono", ui-monospace, monospace;
   --radius-card: 16px; --radius-inner: 10px; --radius-pill: 999px; --rule-hair: 1px;
+  --radius-bezel: 26px; --radius-screen: 18px;
   --shadow-card: 0 1px 2px oklch(8% 0.006 270 / 0.35);
+  --shadow-device: 0 24px 48px oklch(4% 0.006 270 / 0.55);
+  --shadow-bezel: 0 28px 64px oklch(4% 0.006 270 / 0.65), inset 0 1px 0 oklch(42% 0.008 270 / 0.35);
+  --color-bezel: oklch(10% 0.006 270); --color-bezel-edge: oklch(30% 0.008 270);
+  --color-screen: oklch(9% 0.006 270); --color-car-card: oklch(15% 0.006 270); --color-car-card-2: oklch(20% 0.006 270);
+  --color-car-tint: oklch(21% 0.035 72); --color-car-tint-2: oklch(28% 0.045 72);
+  --color-car-accent: oklch(78% 0.095 75); --color-car-accent-ink: oklch(14% 0.015 72);
+  --color-car-art-a: oklch(64% 0.07 235); --color-car-art-b: oklch(70% 0.09 55);
+  --color-car-art-c: oklch(56% 0.08 165); --color-car-art-d: oklch(58% 0.08 290);
   --tracking-display: -0.03em; --display-weight: 500;
 }

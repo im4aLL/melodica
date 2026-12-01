@@ -46,6 +46,13 @@
   transform: translateY(1px);
 }
 
+.btn:disabled,
+.ctrl-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .btn--primary {
   background: var(--color-accent);
   color: var(--color-accent-ink);
@@ -198,7 +205,7 @@
   display: grid;
   grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
   gap: var(--gap-columns);
-  align-items: baseline;
+  align-items: center;
   margin-bottom: var(--space-2xl);
 }
 
@@ -282,7 +289,7 @@
   height: auto;
   object-fit: contain;
   background: transparent;
-  filter: drop-shadow(0 24px 48px oklch(4% 0.006 270 / 0.55));
+  filter: drop-shadow(var(--shadow-device));
 }
 
 .hero-device {
@@ -303,97 +310,47 @@
   max-height: min(72dvh, 600px);
 }
 
-/* Product Slot Base (Android Auto card) */
-.product-slot {
-  border-radius: var(--radius-card);
-  background: var(--color-paper-2);
-  box-shadow: var(--shadow-card);
-  outline: var(--rule-hair) solid var(--color-rule);
-  outline-offset: -1px;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Section 2: Four-Tab Switcher */
-.tablist {
-  display: flex;
-  flex-wrap: wrap;
-  flex-wrap: balance;
-  gap: var(--space-xs);
-  margin-bottom: var(--space-xl);
-}
-
-.tab-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--space-lg);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-ink-2);
-  box-shadow: inset 0 0 0 1.5px var(--color-rule-2);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-transform: lowercase;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
-}
-
-.tab-btn:hover {
-  background: var(--color-paper-2);
-  color: var(--color-ink);
-}
-
-.tab-btn[aria-selected="true"] {
-  background: var(--color-paper-3);
-  color: var(--color-ink);
-  box-shadow: inset 0 0 0 1.5px var(--color-ink);
-}
-
-.switcher-panel {
+/* Section 2: Four Tabs Showcase */
+.tabs-gallery {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--space-2xl);
-  align-items: center;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap-columns);
+  align-items: start;
 }
 
-.switcher-copy {
+.tab-showcase {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: var(--space-xl);
   min-width: 0;
-  max-width: 44ch;
 }
 
-.switcher-copy p {
-  color: var(--color-ink-2);
+.tab-showcase__device {
+  max-width: 276px;
+  aspect-ratio: 970 / 2048;
+  transition: transform var(--dur-short) var(--ease-out);
 }
 
-.fact-list {
-  list-style: none;
-  margin: var(--space-xs) 0 0;
-  padding: 0;
+.tab-showcase:hover .tab-showcase__device {
+  transform: translateY(-4px);
+}
+
+.tab-showcase__meta {
   display: flex;
   flex-direction: column;
-}
-
-.fact-list li {
-  padding-block: var(--space-sm);
+  gap: var(--space-xs);
+  padding-block: var(--space-lg) var(--space-sm);
   border-top: var(--rule-hair) solid var(--color-rule);
-  color: var(--color-ink);
+}
+
+.tab-showcase__meta h3 {
+  font-size: var(--text-title);
+}
+
+.tab-showcase__meta p {
   font-size: var(--text-sm);
-}
-
-.fact-list li:last-child {
-  border-bottom: var(--rule-hair) solid var(--color-rule);
-}
-
-.screen-slot {
-  max-width: 300px;
-  aspect-ratio: 970 / 2048;
+  color: var(--color-ink-2);
+  line-height: 1.5;
 }
 
 /* Section 3: Signal-Flow Map & Scoped Folder */
@@ -464,14 +421,13 @@
   border-radius: var(--radius-card);
   background: var(--color-paper);
   color: var(--color-ink);
-  outline: var(--rule-hair) solid var(--color-rule-2);
-  outline-offset: -1px;
-  transition: background-color var(--dur-micro) var(--ease-out), outline-color var(--dur-micro) var(--ease-out);
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule-2);
+  transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
 }
 
 .folder-item.is-ignored {
   background: transparent;
-  outline-color: var(--color-rule);
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
 }
 
 .folder-item__path {
@@ -506,78 +462,408 @@
   color: var(--color-ink);
 }
 
-/* Section 4: Car Integration Showcase */
-.car-slot {
-  padding: var(--space-xl);
-  gap: var(--space-lg);
+/* Section 4: Car Integration Showcase (CSS Android Auto Head Unit) */
+.car-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.car-head {
+.car-bezel {
+  width: 100%;
+  padding: var(--space-sm);
+  border-radius: var(--radius-bezel);
+  background: var(--color-bezel);
+  box-shadow: var(--shadow-bezel);
+}
+
+.car-unit__chin {
+  width: min(36%, 320px);
+  height: 14px;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--color-bezel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.car-unit__sensor {
+  width: 44px;
+  height: 3px;
+  border-radius: var(--space-3xs);
+  background: var(--color-rule-2);
+}
+
+.car-screen {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  min-height: 416px;
+  border-radius: var(--radius-screen);
+  background: var(--color-screen);
+  overflow: hidden;
+}
+
+/* Android Auto vertical left dock */
+.car-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-lg) var(--space-xs);
+  border-right: var(--rule-hair) solid var(--color-rule);
+  color: var(--color-ink-2);
+}
+
+.car-rail__status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.car-rail__time {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink);
+  line-height: 1.1;
+}
+
+.car-rail__icons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  color: var(--color-muted);
+}
+
+.car-rail__apps {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.car-rail__app {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-inner);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+}
+
+.car-rail__app--active {
+  background: var(--color-car-tint-2);
+  color: var(--color-car-accent);
+}
+
+.car-rail__launcher {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-inner);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-2);
+}
+
+/* Coolwalk split viewport */
+.car-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  padding: var(--space-md);
+  min-width: 0;
+}
+
+.car-browse {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-car-card);
+  min-width: 0;
+}
+
+.car-browse__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
-  padding-bottom: var(--space-md);
+  gap: var(--space-sm);
+  padding-bottom: var(--space-sm);
   border-bottom: var(--rule-hair) solid var(--color-rule);
 }
 
-.car-label {
+.car-app-name {
   font-family: var(--font-display);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 500;
+  letter-spacing: var(--tracking-display);
   text-transform: lowercase;
-  color: var(--color-muted);
+  color: var(--color-ink);
 }
 
 .car-tabs {
   display: flex;
   flex-wrap: wrap;
-  flex-wrap: balance;
-  gap: var(--space-xs);
+  gap: var(--space-2xs);
 }
 
-.car-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-md);
-  align-items: stretch;
-}
-
-.car-tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-md);
-  min-height: 128px;
-  padding: var(--space-lg);
-  border-radius: var(--radius-inner);
-  background: var(--color-paper-3);
-}
-
-.car-tile__name {
+.car-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink-2);
   font-family: var(--font-display);
-  font-size: var(--text-lg);
+  font-size: var(--text-xs);
   font-weight: 500;
   text-transform: lowercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.car-tab:hover {
+  background: var(--color-car-card-2);
   color: var(--color-ink);
 }
 
-.car-tile__sub {
-  font-size: var(--text-sm);
-  color: var(--color-muted);
+.car-tab[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--color-paper);
 }
 
-.car-foot {
+.car-tab:disabled,
+.car-item:disabled,
+.car-ctrl:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.car-browse__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+  flex: 1;
+}
+
+.car-item {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: var(--color-car-card-2);
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+.car-item:hover {
+  background: var(--color-paper-3);
+}
+
+.car-item:active {
+  transform: translateY(1px);
+}
+
+.car-item[aria-pressed="true"] {
+  background: var(--color-car-tint);
+  box-shadow: inset 0 0 0 1.5px var(--color-car-accent);
+}
+
+.car-item__swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--space-xs);
+  flex-shrink: 0;
+}
+
+.car-swatch--a {
+  background: linear-gradient(135deg, var(--color-car-art-a), var(--color-car-card));
+}
+
+.car-swatch--b {
+  background: linear-gradient(135deg, var(--color-car-art-b), var(--color-car-tint));
+}
+
+.car-swatch--c {
+  background: linear-gradient(135deg, var(--color-car-art-c), var(--color-car-card));
+}
+
+.car-swatch--d {
+  background: linear-gradient(135deg, var(--color-car-art-d), var(--color-car-card));
+}
+
+.car-item__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.car-item__name {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.car-item__sub {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Now Playing automotive card */
+.car-player {
+  display: flex;
+  flex-direction: column;
   justify-content: space-between;
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: linear-gradient(155deg, var(--color-car-tint-2), var(--color-car-tint));
+  min-width: 0;
+}
+
+.car-player__top {
+  display: flex;
+  align-items: center;
   gap: var(--space-md);
-  padding-top: var(--space-md);
-  border-top: var(--rule-hair) solid var(--color-rule);
+  min-width: 0;
+}
+
+.car-art {
+  width: 84px;
+  height: 84px;
+  border-radius: var(--radius-inner);
+  flex-shrink: 0;
+  box-shadow: var(--shadow-card);
+}
+
+.car-player__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.car-player__source {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-transform: lowercase;
+  color: var(--color-car-accent);
+}
+
+.car-player__title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: var(--tracking-display);
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.car-player__artist {
   font-size: var(--text-sm);
   color: var(--color-ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.car-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.car-progress__track {
+  height: 4px;
+  border-radius: var(--space-3xs);
+  background: var(--color-rule-2);
+  overflow: hidden;
+}
+
+.car-progress__fill {
+  height: 100%;
+  width: 100%;
+  border-radius: var(--space-3xs);
+  background: var(--color-car-accent);
+  transform-origin: left center;
+  transform: scaleX(0.34);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.car-progress__times {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--color-ink-2);
+}
+
+.car-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+}
+
+.car-ctrl {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+.car-ctrl:hover {
+  background: var(--color-paper-3);
+}
+
+.car-ctrl:active {
+  transform: scale(0.95);
+}
+
+.car-ctrl--play {
+  width: 58px;
+  height: 58px;
+  background: var(--color-car-accent);
+  color: var(--color-car-accent-ink);
+}
+
+.car-ctrl--play:hover {
+  background: var(--color-ink);
+  color: var(--color-paper);
 }
 
 .car-facts {
@@ -859,7 +1145,6 @@
 
   .hero__grid,
   .section-head,
-  .switcher-panel,
   .faq-layout,
   .close-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -872,22 +1157,39 @@
     gap: var(--space-md);
   }
 
-  .switcher-copy {
-    max-width: none;
+  .tabs-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2xl) var(--space-lg);
+  }
+
+  .car-screen {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .car-rail {
+    flex-direction: row;
+    padding: var(--space-sm) var(--space-md);
+    border-right: 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .car-rail__status,
+  .car-rail__apps {
+    flex-direction: row;
+    gap: var(--space-sm);
+  }
+
+  .car-stage {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .flow-map,
   .folder-grid,
-  .car-facts,
-  .car-grid {
+  .car-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .car-slot {
-    padding: var(--space-lg);
-  }
-
-  .screen-slot,
   .dl-slot {
     max-width: min(280px, 82vw);
   }
@@ -952,5 +1254,27 @@
 
   .hero-device--secondary {
     transform: translateY(var(--space-xs));
+  }
+
+  .tabs-gallery,
+  .car-browse__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tab-showcase__device {
+    max-width: min(260px, 78vw);
+  }
+
+  .car-bezel {
+    padding: var(--space-xs);
+  }
+
+  .car-browse,
+  .car-player {
+    padding: var(--space-md);
+  }
+
+  .car-rail__apps {
+    display: none;
   }
 }

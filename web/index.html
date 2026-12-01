@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>melodica - local-first android music player</title>
+  <meta name="description" content="Offline-first Android music player for your local folder, direct audio URLs, and Android Auto.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&family=Onest:wght@400&family=Outfit:wght@300;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">skip to content</a>
+
+  <header class="site-header" id="top">
+    <div class="container site-header__inner">
+      <a class="wordmark" href="#top" aria-label="melodica home">melodica</a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul class="site-nav__list">
+          <li><a class="site-nav__link" href="#screens">screens</a></li>
+          <li><a class="site-nav__link" href="#folder">folder</a></li>
+          <li><a class="site-nav__link" href="#car">car</a></li>
+          <li><a class="site-nav__link" href="#specs">specs</a></li>
+        </ul>
+        <button class="btn btn--secondary btn--sm" type="button" data-open-download>download apk</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. Settled Hero -->
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <h1 id="hero-heading">one folder, every track offline.</h1>
+          <p class="lead">Offline Android player for local folders, direct audio URLs, and Android Auto.</p>
+          <div class="hero__actions">
+            <button class="btn btn--primary" type="button" data-open-download>download apk</button>
+            <a class="btn btn--secondary" href="#screens">inside the app</a>
+          </div>
+        </div>
+
+        <div class="hero__devices">
+          <div class="device-slot hero-device hero-device--primary" data-slot="hero-player" data-kind="product">
+            <img
+              src="./screenshots/framed/now-playing-lemongrass.png"
+              alt="Melodica Now Playing screen in dark mode showing album artwork, track controls, and scrubber"
+              width="970"
+              height="2048"
+              fetchpriority="high"
+              decoding="async"
+            >
+          </div>
+          <div class="device-slot hero-device hero-device--secondary" data-slot="hero-albums" data-kind="product">
+            <img
+              src="./screenshots/framed/album-obsidian.png"
+              alt="Melodica Library Albums grid showing local album artwork and track counts"
+              width="970"
+              height="2048"
+              fetchpriority="high"
+              decoding="async"
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Four Tabs Showcase -->
+    <section class="section" id="screens" aria-labelledby="screens-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="screens-heading">four tabs, all local.</h2>
+          <p class="lead">Library, playlists, live search, and direct downloads backed by local SQLite.</p>
+        </div>
+
+        <div class="tabs-gallery">
+          <article class="tab-showcase">
+            <div class="device-slot tab-showcase__device" data-slot="screen-library" data-kind="product">
+              <img
+                src="./screenshots/framed/library-obsidian.png"
+                alt="Melodica Library tab showing Artists, Albums, and Songs with 142 local tracks"
+                width="970"
+                height="2048"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+            <div class="tab-showcase__meta">
+              <h3>library</h3>
+              <p>Browse artists, albums, and songs with Album Artist grouping.</p>
+            </div>
+          </article>
+
+          <article class="tab-showcase">
+            <div class="device-slot tab-showcase__device" data-slot="screen-playlists" data-kind="product">
+              <img
+                src="./screenshots/framed/playlist-obsidian.png"
+                alt="Melodica Playlists tab showing Favorites, Recently Added, and Recently Played smart lists"
+                width="970"
+                height="2048"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+            <div class="tab-showcase__meta">
+              <h3>playlists</h3>
+              <p>Favorites, Recent smart lists, and custom lists that keep files safe.</p>
+            </div>
+          </article>
+
+          <article class="tab-showcase">
+            <div class="device-slot tab-showcase__device" data-slot="screen-search" data-kind="product">
+              <img
+                src="./screenshots/framed/search-obsidian.png"
+                alt="Melodica Search tab showing instant offline SQLite lookup results for local tracks"
+                width="970"
+                height="2048"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+            <div class="tab-showcase__meta">
+              <h3>search</h3>
+              <p>Instant offline SQLite lookup across every track in your folder.</p>
+            </div>
+          </article>
+
+          <article class="tab-showcase">
+            <div class="device-slot tab-showcase__device" data-slot="screen-downloads" data-kind="product">
+              <img
+                src="./screenshots/framed/downloads-obsidian.png"
+                alt="Melodica Downloads tab for pasting direct audio URLs into Music/Melodica/"
+                width="970"
+                height="2048"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+            <div class="tab-showcase__meta">
+              <h3>downloads</h3>
+              <p>Paste direct audio URLs and edit tags before saving locally.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Signal-Flow Map & Scoped Folder Band -->
+    <section class="band" id="folder" aria-labelledby="folder-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="folder-heading">only your music folder.</h2>
+          <p class="lead">Scans <span class="mono">Music/Melodica/</span> and skips voice notes and ringtones.</p>
+        </div>
+
+        <div class="flow-map" aria-label="Local audio flow from files to playback">
+          <div class="flow-node">
+            <span class="flow-node__title">usb or url</span>
+            <span class="flow-node__sub">Copy or paste link</span>
+          </div>
+          <div class="flow-node">
+            <span class="flow-node__title">scoped folder</span>
+            <span class="flow-node__sub">One clean directory</span>
+          </div>
+          <div class="flow-node">
+            <span class="flow-node__title">sqlite index</span>
+            <span class="flow-node__sub">Instant search</span>
+          </div>
+          <div class="flow-node">
+            <span class="flow-node__title">phone or car</span>
+            <span class="flow-node__sub">Gapless + Auto</span>
+          </div>
+        </div>
+
+        <div class="folder-controls">
+          <div class="seg-group" role="group" aria-label="Compare storage scanning">
+            <button class="ctrl-pill" type="button" data-folder-mode="scoped" aria-pressed="true">melodica scope</button>
+            <button class="ctrl-pill" type="button" data-folder-mode="all" aria-pressed="false">full device scan</button>
+          </div>
+          <span class="folder-summary" id="folder-status" aria-live="polite">1 folder scanned, 5 ignored</span>
+        </div>
+
+        <div class="folder-grid" id="folder-grid">
+          <div class="folder-item folder-item--kept" data-folder-keep="true">
+            <span class="folder-item__path">Music/Melodica/</span>
+            <p class="folder-item__desc">Albums and URL downloads.</p>
+            <span class="folder-item__state">scanned</span>
+          </div>
+          <div class="folder-item is-ignored" data-folder-keep="false">
+            <span class="folder-item__path">WhatsApp/Voice/</span>
+            <p class="folder-item__desc">Voice messages.</p>
+            <span class="folder-item__state">ignored</span>
+          </div>
+          <div class="folder-item is-ignored" data-folder-keep="false">
+            <span class="folder-item__path">Download/</span>
+            <p class="folder-item__desc">Browser clips.</p>
+            <span class="folder-item__state">ignored</span>
+          </div>
+          <div class="folder-item is-ignored" data-folder-keep="false">
+            <span class="folder-item__path">Ringtones/</span>
+            <p class="folder-item__desc">System chimes.</p>
+            <span class="folder-item__state">ignored</span>
+          </div>
+          <div class="folder-item is-ignored" data-folder-keep="false">
+            <span class="folder-item__path">Recordings/</span>
+            <p class="folder-item__desc">Voice memos.</p>
+            <span class="folder-item__state">ignored</span>
+          </div>
+          <div class="folder-item is-ignored" data-folder-keep="false">
+            <span class="folder-item__path">Notifications/</span>
+            <p class="folder-item__desc">Alert tones.</p>
+            <span class="folder-item__state">ignored</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Car Integration Showcase -->
+    <section class="section" id="car" aria-labelledby="car-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="car-heading">mediasession on the dashboard.</h2>
+          <p class="lead">Built on Android <span class="mono">MediaSession</span> for Bluetooth and Android Auto.</p>
+        </div>
+
+        <div class="car-unit">
+          <div class="car-bezel">
+            <div class="car-screen">
+              <!-- Android Auto vertical status & app rail -->
+              <div class="car-rail" aria-hidden="true">
+                <div class="car-rail__status">
+                  <span class="car-rail__time num">12:54</span>
+                  <div class="car-rail__icons">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+                      <rect x="2" y="10" width="2" height="4" rx="0.5"/>
+                      <rect x="5.5" y="7.5" width="2" height="6.5" rx="0.5"/>
+                      <rect x="9" y="5" width="2" height="9" rx="0.5"/>
+                      <rect x="12.5" y="2.5" width="2" height="11.5" rx="0.5"/>
+                    </svg>
+                    <svg viewBox="0 0 18 12" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.4">
+                      <rect x="1" y="1.5" width="13.5" height="9" rx="2"/>
+                      <rect x="3" y="3.5" width="8" height="5" rx="0.8" fill="currentColor" stroke="none"/>
+                      <path d="M16 4.2v3.6" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="car-rail__apps">
+                  <span class="car-rail__app car-rail__app--active">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <circle cx="12" cy="12" r="8.5"/>
+                      <circle cx="12" cy="12" r="2.5"/>
+                    </svg>
+                  </span>
+                  <span class="car-rail__app">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                      <polygon points="12 3 19 20 12 16.5 5 20 12 3"/>
+                    </svg>
+                  </span>
+                  <span class="car-rail__app">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                      <rect x="9" y="3" width="6" height="11" rx="3"/>
+                      <path d="M6 11a6 6 0 0 0 12 0"/>
+                      <line x1="12" y1="17" x2="12" y2="21"/>
+                    </svg>
+                  </span>
+                </div>
+
+                <span class="car-rail__launcher">
+                  <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+                    <circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="16" cy="4" r="1.6"/>
+                    <circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/>
+                    <circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/>
+                  </svg>
+                </span>
+              </div>
+
+              <!-- Coolwalk split viewport: Browse + Now Playing -->
+              <div class="car-stage">
+                <div class="car-browse">
+                  <div class="car-browse__head">
+                    <span class="car-app-name">melodica</span>
+                    <div class="car-tabs" role="group" aria-label="Android Auto head unit tabs">
+                      <button class="car-tab" type="button" data-car-tab="playlists" aria-pressed="true">playlists</button>
+                      <button class="car-tab" type="button" data-car-tab="artists" aria-pressed="false">artists</button>
+                      <button class="car-tab" type="button" data-car-tab="albums" aria-pressed="false">albums</button>
+                      <button class="car-tab" type="button" data-car-tab="recent" aria-pressed="false">recent</button>
+                    </div>
+                  </div>
+
+                  <div class="car-browse__grid" id="car-grid" aria-live="polite">
+                    <button class="car-item" type="button" data-car-index="0" aria-pressed="true">
+                      <span class="car-item__swatch car-swatch--b" aria-hidden="true"></span>
+                      <span class="car-item__text">
+                        <span class="car-item__name">favorites</span>
+                        <span class="car-item__sub">smart list</span>
+                      </span>
+                    </button>
+                    <button class="car-item" type="button" data-car-index="1" aria-pressed="false">
+                      <span class="car-item__swatch car-swatch--a" aria-hidden="true"></span>
+                      <span class="car-item__text">
+                        <span class="car-item__name">recently added</span>
+                        <span class="car-item__sub">25 tracks</span>
+                      </span>
+                    </button>
+                    <button class="car-item" type="button" data-car-index="2" aria-pressed="false">
+                      <span class="car-item__swatch car-swatch--c" aria-hidden="true"></span>
+                      <span class="car-item__text">
+                        <span class="car-item__name">recently played</span>
+                        <span class="car-item__sub">25 tracks</span>
+                      </span>
+                    </button>
+                    <button class="car-item" type="button" data-car-index="3" aria-pressed="false">
+                      <span class="car-item__swatch car-swatch--d" aria-hidden="true"></span>
+                      <span class="car-item__text">
+                        <span class="car-item__name">late drive</span>
+                        <span class="car-item__sub">custom playlist</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="car-player" aria-label="Android Auto Now Playing">
+                  <div class="car-player__top">
+                    <div class="car-art car-swatch--b" id="car-art" aria-hidden="true"></div>
+                    <div class="car-player__meta">
+                      <span class="car-player__source">android auto</span>
+                      <span class="car-player__title" id="car-track-title">Beyond Beliefs</span>
+                      <span class="car-player__artist" id="car-track-artist">Ben Böhmer - Begin Again</span>
+                    </div>
+                  </div>
+
+                  <div class="car-progress">
+                    <div class="car-progress__track" aria-hidden="true">
+                      <div class="car-progress__fill" id="car-progress-fill"></div>
+                    </div>
+                    <div class="car-progress__times num">
+                      <span id="car-time-elapsed">01:42</span>
+                      <span id="car-time-total">05:13</span>
+                    </div>
+                  </div>
+
+                  <div class="car-controls">
+                    <button class="car-ctrl" type="button" id="car-prev" aria-label="Previous track">
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                        <rect x="4" y="5" width="2.4" height="14" rx="1"/>
+                        <polygon points="19 5.5 9.5 12 19 18.5"/>
+                      </svg>
+                    </button>
+                    <button class="car-ctrl car-ctrl--play" type="button" id="car-play" aria-label="Pause playback" aria-pressed="true">
+                      <svg class="car-icon-pause" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                        <rect x="6" y="5" width="4" height="14" rx="1"/>
+                        <rect x="14" y="5" width="4" height="14" rx="1"/>
+                      </svg>
+                      <svg class="car-icon-play" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" hidden>
+                        <polygon points="7 5 19.5 12 7 19"/>
+                      </svg>
+                    </button>
+                    <button class="car-ctrl" type="button" id="car-next" aria-label="Next track">
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                        <polygon points="5 5.5 14.5 12 5 18.5"/>
+                        <rect x="17.6" y="5" width="2.4" height="14" rx="1"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="car-unit__chin" aria-hidden="true">
+            <span class="car-unit__sensor"></span>
+          </div>
+        </div>
+
+        <div class="car-facts">
+          <div class="car-fact">
+            <h3>auto-resume</h3>
+            <p>Restores your queue and position on car connect.</p>
+          </div>
+          <div class="car-fact">
+            <h3>audio focus</h3>
+            <p>Pauses on calls and ducks for GPS prompts.</p>
+          </div>
+          <div class="car-fact">
+            <h3>sideload tip</h3>
+            <p>Enable Unknown sources in Android Auto Developer Settings.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Platforms & Specs Table -->
+    <section class="section" id="specs" aria-labelledby="specs-heading">
+      <div class="container">
+        <div class="section-head--stack">
+          <h2 id="specs-heading">android 10+ and six codecs.</h2>
+        </div>
+
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th scope="col">part</th>
+              <th scope="col">details</th>
+              <th scope="col">status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">android</th>
+              <td>Android 10+ (API 29) signed APK</td>
+              <td>available</td>
+            </tr>
+            <tr>
+              <th scope="row">formats</th>
+              <td><span class="mono">.mp3, .m4a, .flac, .ogg, .wav, .opus</span></td>
+              <td>gapless</td>
+            </tr>
+            <tr>
+              <th scope="row">storage</th>
+              <td><span class="mono">Music/Melodica/</span> + local SQLite</td>
+              <td>offline</td>
+            </tr>
+            <tr>
+              <th scope="row">car</th>
+              <td>Android Auto + Bluetooth AVRCP</td>
+              <td>built in</td>
+            </tr>
+            <tr>
+              <th scope="row">ios</th>
+              <td>Files folder + Apple CarPlay</td>
+              <td>roadmap v2+</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6. FAQ Rows -->
+    <section class="section" id="faq" aria-labelledby="faq-heading">
+      <div class="container faq-layout">
+        <h2 id="faq-heading">before you sideload.</h2>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>
+              <svg class="faq-item__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>why only one folder?</span>
+            </summary>
+            <div class="faq-item__body">
+              <p>One dedicated music folder keeps voice notes and ringtones out.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <svg class="faq-item__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>how does android auto work?</span>
+            </summary>
+            <div class="faq-item__body">
+              <p>Enable Unknown sources in Android Auto Developer Settings for the APK.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <svg class="faq-item__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>which urls can i download?</span>
+            </summary>
+            <div class="faq-item__body">
+              <p>Direct HTTP/HTTPS audio links with editable Title, Artist, Album, and Filename.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <svg class="faq-item__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>does it need an account?</span>
+            </summary>
+            <div class="faq-item__body">
+              <p>No. Playback and search run offline; internet is only for URL downloads.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Closing Download Band beside one last portrait screen -->
+    <section class="band" id="download" aria-labelledby="download-heading">
+      <div class="container close-grid">
+        <div class="close-copy">
+          <h2 id="download-heading">grab the signed apk.</h2>
+          <p class="lead">Free, open source, zero telemetry, built with Flutter.</p>
+          <div class="close-actions">
+            <button class="btn btn--primary" type="button" data-open-download>download apk</button>
+            <a class="btn btn--secondary" href="https://github.com/im4aLL/melodica" target="_blank" rel="noopener noreferrer">view on github</a>
+          </div>
+        </div>
+
+        <div class="device-slot dl-slot" data-slot="close-screen" data-kind="product">
+          <img
+            src="./screenshots/framed/song-info-obsidian.png"
+            alt="Melodica Edit Song Info sheet for editing Title, Artist, and Album tags locally"
+            width="970"
+            height="2048"
+            loading="lazy"
+            decoding="async"
+          >
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="wordmark" href="#top" aria-label="melodica home">melodica</a>
+        <p>Local-first music player for Android.</p>
+      </div>
+
+      <div>
+        <div class="footer-col__head">explore</div>
+        <ul class="footer-links">
+          <li><a href="#screens">screens</a></li>
+          <li><a href="#folder">folder</a></li>
+          <li><a href="#car">car</a></li>
+          <li><a href="#specs">specs</a></li>
+          <li><a href="#faq">faq</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="footer-col__head">project</div>
+        <ul class="footer-links">
+          <li><a href="https://github.com/im4aLL/melodica" target="_blank" rel="noopener noreferrer">github</a></li>
+          <li><a href="https://github.com/im4aLL/melodica/releases" target="_blank" rel="noopener noreferrer">releases</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Native Install Modal Dialog -->
+  <dialog class="install-dialog" id="download-dialog" closedby="any" aria-labelledby="download-dialog-title">
+    <div class="install-dialog__head">
+      <h2 class="install-dialog__title" id="download-dialog-title">install melodica apk</h2>
+      <form method="dialog">
+        <button class="ctrl-pill" type="submit" aria-label="Close install dialog">close</button>
+      </form>
+    </div>
+    <p>Signed Android 10+ APK from GitHub:</p>
+    <ol class="install-dialog__steps">
+      <li>Download the APK on Android 10+.</li>
+      <li>Allow install from your browser.</li>
+      <li>Grant audio permission.</li>
+      <li>Enable Unknown sources in Android Auto.</li>
+    </ol>
+    <div class="install-dialog__actions">
+      <a class="btn btn--primary" href="https://github.com/im4aLL/melodica/releases" target="_blank" rel="noopener noreferrer" autofocus>get apk on github</a>
+      <form method="dialog">
+        <button class="btn btn--secondary" type="submit">close</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    // 1. Scoped folder before & after toggle
+    const folderBtns = Array.from(document.querySelectorAll("[data-folder-mode]"));
+    const folderItems = Array.from(document.querySelectorAll("#folder-grid .folder-item"));
+    const folderStatus = document.getElementById("folder-status");
+
+    folderBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const scoped = btn.dataset.folderMode === "scoped";
+        folderBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        folderItems.forEach((item) => {
+          const keep = item.dataset.folderKeep === "true";
+          item.classList.toggle("is-ignored", scoped && !keep);
+          const stateEl = item.querySelector(".folder-item__state");
+          stateEl.textContent = keep || !scoped ? "scanned" : "ignored";
+        });
+        folderStatus.textContent = scoped
+          ? "1 folder scanned, 5 ignored"
+          : "6 folders mixed together in one library";
+      });
+    });
+
+    // 2. Android Auto head-unit preview
+    const carData = {
+      playlists: [
+        { name: "favorites", sub: "smart list", track: "Beyond Beliefs", artist: "Ben Böhmer - Begin Again", elapsed: "01:42", total: "05:13", progress: 0.34, swatch: "car-swatch--b" },
+        { name: "recently added", sub: "25 tracks", track: "My Own Summer", artist: "Deftones - Around the Fur", elapsed: "01:08", total: "03:35", progress: 0.32, swatch: "car-swatch--a" },
+        { name: "recently played", sub: "25 tracks", track: "Light Years", artist: "The National - I Am Easy to Find", elapsed: "02:14", total: "03:33", progress: 0.63, swatch: "car-swatch--c" },
+        { name: "late drive", sub: "custom playlist", track: "Old Pine", artist: "Ben Howard - Every Kingdom", elapsed: "02:49", total: "05:28", progress: 0.52, swatch: "car-swatch--d" }
+      ],
+      artists: [
+        { name: "Ben Böhmer", sub: "3 albums - 9 songs", track: "Beyond Beliefs", artist: "Ben Böhmer - Begin Again", elapsed: "01:42", total: "05:13", progress: 0.34, swatch: "car-swatch--b" },
+        { name: "A Perfect Circle", sub: "4 albums - 4 songs", track: "Weak and Powerless", artist: "A Perfect Circle - Thirteenth Step", elapsed: "01:20", total: "03:15", progress: 0.41, swatch: "car-swatch--d" },
+        { name: "Agnes Obel", sub: "2 albums - 3 songs", track: "Riverside", artist: "Agnes Obel - Philharmonics", elapsed: "01:55", total: "03:48", progress: 0.5, swatch: "car-swatch--c" },
+        { name: "Deftones", sub: "2 albums - 4 songs", track: "Kimdracula", artist: "Deftones - Saturday Night Wrist", elapsed: "00:58", total: "03:14", progress: 0.3, swatch: "car-swatch--a" }
+      ],
+      albums: [
+        { name: "Begin Again", sub: "Ben Böhmer", track: "Beyond Beliefs", artist: "Ben Böhmer - Begin Again", elapsed: "01:42", total: "05:13", progress: 0.34, swatch: "car-swatch--b" },
+        { name: "Bloom", sub: "Ben Böhmer", track: "Martin", artist: "Ben Böhmer - Bloom", elapsed: "01:12", total: "03:49", progress: 0.31, swatch: "car-swatch--a" },
+        { name: "Old Pine", sub: "Ben Howard", track: "Old Pine", artist: "Ben Howard - Old Pine", elapsed: "02:49", total: "05:28", progress: 0.52, swatch: "car-swatch--c" },
+        { name: "Breathing", sub: "Ben Böhmer", track: "Breathing", artist: "Ben Böhmer With Nils Hoffmann", elapsed: "01:36", total: "03:42", progress: 0.43, swatch: "car-swatch--d" }
+      ],
+      recent: [
+        { name: "Beyond Beliefs", sub: "05:13", track: "Beyond Beliefs", artist: "Ben Böhmer - Begin Again", elapsed: "01:42", total: "05:13", progress: 0.34, swatch: "car-swatch--b" },
+        { name: "Man Overboard", sub: "03:35", track: "Man Overboard", artist: "Ed Prosek", elapsed: "01:18", total: "03:35", progress: 0.36, swatch: "car-swatch--d" },
+        { name: "Light Years", sub: "03:33", track: "Light Years", artist: "The National", elapsed: "02:14", total: "03:33", progress: 0.63, swatch: "car-swatch--c" },
+        { name: "Lydia", sub: "04:02", track: "Lydia", artist: "Highly Suspect", elapsed: "01:47", total: "04:02", progress: 0.44, swatch: "car-swatch--a" }
+      ]
+    };
+
+    const carBtns = Array.from(document.querySelectorAll("[data-car-tab]"));
+    const carGrid = document.getElementById("car-grid");
+    const carTitle = document.getElementById("car-track-title");
+    const carArtist = document.getElementById("car-track-artist");
+    const carElapsed = document.getElementById("car-time-elapsed");
+    const carTotal = document.getElementById("car-time-total");
+    const carProgress = document.getElementById("car-progress-fill");
+    const carArt = document.getElementById("car-art");
+    const carPlayBtn = document.getElementById("car-play");
+    const carPrevBtn = document.getElementById("car-prev");
+    const carNextBtn = document.getElementById("car-next");
+
+    let activeCarTab = "playlists";
+    let activeCarIndex = 0;
+    let carPlaying = true;
+
+    function renderCarPlayer() {
+      const item = carData[activeCarTab][activeCarIndex];
+      carTitle.textContent = item.track;
+      carArtist.textContent = item.artist;
+      carElapsed.textContent = item.elapsed;
+      carTotal.textContent = item.total;
+      carProgress.style.transform = `scaleX(${item.progress})`;
+      carArt.className = `car-art ${item.swatch}`;
+      Array.from(carGrid.querySelectorAll(".car-item")).forEach((el, idx) => {
+        el.setAttribute("aria-pressed", String(idx === activeCarIndex));
+      });
+    }
+
+    function renderCarGrid() {
+      const items = carData[activeCarTab];
+      carGrid.innerHTML = items
+        .map(
+          (item, idx) =>
+            `<button class="car-item" type="button" data-car-index="${idx}" aria-pressed="${idx === activeCarIndex}">` +
+            `<span class="car-item__swatch ${item.swatch}" aria-hidden="true"></span>` +
+            `<span class="car-item__text">` +
+            `<span class="car-item__name">${item.name}</span>` +
+            `<span class="car-item__sub">${item.sub}</span>` +
+            `</span></button>`
+        )
+        .join("");
+      renderCarPlayer();
+    }
+
+    carBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCarTab = btn.dataset.carTab;
+        activeCarIndex = 0;
+        carBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        renderCarGrid();
+      });
+    });
+
+    carGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest(".car-item");
+      if (!btn) return;
+      activeCarIndex = Number(btn.dataset.carIndex) || 0;
+      renderCarPlayer();
+    });
+
+    carPrevBtn.addEventListener("click", () => {
+      const len = carData[activeCarTab].length;
+      activeCarIndex = (activeCarIndex - 1 + len) % len;
+      renderCarPlayer();
+    });
+
+    carNextBtn.addEventListener("click", () => {
+      const len = carData[activeCarTab].length;
+      activeCarIndex = (activeCarIndex + 1) % len;
+      renderCarPlayer();
+    });
+
+    carPlayBtn.addEventListener("click", () => {
+      carPlaying = !carPlaying;
+      carPlayBtn.setAttribute("aria-pressed", String(carPlaying));
+      carPlayBtn.setAttribute("aria-label", carPlaying ? "Pause playback" : "Resume playback");
+      carPlayBtn.querySelector(".car-icon-pause").hidden = !carPlaying;
+      carPlayBtn.querySelector(".car-icon-play").hidden = carPlaying;
+    });
+
+    renderCarPlayer();
+
+    // 3. Native install dialog + light-dismiss fallback for browsers without closedby
+    const downloadDialog = document.getElementById("download-dialog");
+    document.querySelectorAll("[data-open-download]").forEach((btn) => {
+      btn.addEventListener("click", () => downloadDialog.showModal());
+    });
+
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      downloadDialog.addEventListener("pointerdown", (e) => {
+        pressedOutside = outside(e, downloadDialog);
+      });
+      downloadDialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && outside(e, downloadDialog)) downloadDialog.close();
+      });
+    }
+  </script>
+</body>
+</html>
