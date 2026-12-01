@@ -357,6 +357,15 @@ class JustAudioSessionController implements AudioSessionController {
             'Playback controls for Melodica local music library',
         androidNotificationOngoing: true,
         androidStopForegroundOnPause: true,
+        artDownscaleWidth: 512,
+        artDownscaleHeight: 512,
+        androidBrowsableRootExtras: <String, dynamic>{
+          AndroidContentStyle.supportedKey: true,
+          AndroidContentStyle.browsableHintKey:
+              AndroidContentStyle.listItemHintValue,
+          AndroidContentStyle.playableHintKey:
+              AndroidContentStyle.listItemHintValue,
+        },
       ),
     );
   }

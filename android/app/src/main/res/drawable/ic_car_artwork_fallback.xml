@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="256dp"
+    android:height="256dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Atmospheric dark obsidian fallback album art for tracks without embedded cover -->
+    <path
+        android:fillColor="#16181F"
+        android:pathData="M0,0h256v256H0z" />
+    <path
+        android:fillColor="#222633"
+        android:pathData="M128,44c-46.39,0 -84,37.61 -84,84s37.61,84 84,84s84,-37.61 84,-84S174.39,44 128,44z" />
+    <path
+        android:fillColor="#D8DCE8"
+        android:pathData="M144,84v58.3c-3.9,-2.2 -8.4,-3.5 -13.2,-3.5c-14.8,0 -26.8,11.6 -26.8,26s12,26 26.8,26c14.8,0 26.8,-11.6 26.8,-26V106h24V84H144z" />
+</vector>

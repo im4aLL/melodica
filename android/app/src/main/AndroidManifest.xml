@@ -44,6 +44,18 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Android Auto media app declaration -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- Read-only artwork ContentProvider for Android Auto & Bluetooth AVRCP -->
+        <provider
+            android:name=".ArtworkContentProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+
         <!-- Audio playback foreground service & MediaBrowserService -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"

@@ -543,9 +543,14 @@ class MelodicaAudioHandler extends BaseAudioHandler
           (MediaBrowseNode node) => MediaItem(
             id: node.id,
             title: node.title,
+            artist: node.artist,
+            album: node.album,
+            duration: node.duration,
+            displayTitle: node.title,
             displaySubtitle: node.subtitle,
             playable: node.isPlayable,
             artUri: node.artworkUri,
+            extras: node.extras,
           ),
         )
         .toList(growable: false);

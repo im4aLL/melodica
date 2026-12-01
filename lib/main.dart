@@ -8,6 +8,7 @@ import 'core/database/melodica_database.dart';
 import 'core/database/playback_state_repository.dart';
 import 'core/database/playlist_repository.dart';
 import 'core/database/track_repository.dart';
+import 'core/platform/audio_engine/car_media_browse_catalog.dart';
 import 'core/platform/audio_engine/just_audio_session_controller.dart';
 import 'core/platform/downloads/android_download_notification_service.dart';
 import 'core/platform/media_storage/android_media_storage_gateway.dart';
@@ -61,9 +62,15 @@ Future<void> main() async {
   );
   final JustAudioSessionController audioSessionController =
       JustAudioSessionController();
+  final CarMediaBrowseCatalog carBrowseCatalog = CarMediaBrowseCatalog(
+    trackRepository: trackRepository,
+    playlistRepository: playlistRepository,
+    playbackStateRepository: playbackStateRepository,
+    sessionController: audioSessionController,
+  );
 
   try {
-    await audioSessionController.initialize();
+    await audioSessionController.initialize(browseDelegate: carBrowseCatalog);
   } catch (error) {
     debugPrint('AudioSessionController init deferred: $error');
   }

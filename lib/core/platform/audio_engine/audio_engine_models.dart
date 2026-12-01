@@ -6,6 +6,9 @@ abstract final class CarBrowseNodeIds {
   /// Root browse tree node identifier.
   static const String root = 'root';
 
+  /// Android 11+ Media Resumption root identifier (`EXTRA_RECENT`).
+  static const String recentRoot = 'recent';
+
   /// Top-level Playlists tab (`Favorites` + user playlists).
   static const String playlists = 'tab_playlists';
 
@@ -17,6 +20,15 @@ abstract final class CarBrowseNodeIds {
 
   /// Top-level Recent tab (`Recently Played` + `Recently Added`).
   static const String recent = 'tab_recent';
+
+  /// Sub-category under [recent] listing most recently played tracks.
+  static const String recentlyPlayed = 'recent_played';
+
+  /// Sub-category under [recent] listing most recently added tracks.
+  static const String recentlyAdded = 'recent_added';
+
+  /// Synthetic media identifier that resumes the last persisted playback queue.
+  static const String resumeLast = 'resume_last';
 }
 
 /// Represents a browsable category or playable media entry exposed to car
@@ -30,7 +42,11 @@ class MediaBrowseNode {
     required this.isPlayable,
     required this.isBrowsable,
     this.subtitle,
+    this.artist,
+    this.album,
+    this.duration,
     this.artworkUri,
+    this.extras,
   });
 
   /// Stable media identifier passed back to
@@ -44,8 +60,21 @@ class MediaBrowseNode {
   /// Optional secondary metadata label (such as artist or track count).
   final String? subtitle;
 
-  /// Optional content or file URI pointing to cached artwork or vector icon.
+  /// Optional artist name for playable track nodes.
+  final String? artist;
+
+  /// Optional album title for playable track nodes.
+  final String? album;
+
+  /// Optional track duration for playable track nodes.
+  final Duration? duration;
+
+  /// Optional content or resource URI pointing to cached artwork or vector icon.
   final Uri? artworkUri;
+
+  /// Optional platform browse hints (such as Android Auto content style or
+  /// group title extras).
+  final Map<String, dynamic>? extras;
 
   /// Whether tapping this node initiates audio playback directly.
   final bool isPlayable;

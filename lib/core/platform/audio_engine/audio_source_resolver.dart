@@ -3,12 +3,17 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 
 import '../../models/track.dart';
+import 'car_artwork_uri_resolver.dart';
 
 /// Resolves local library [Track] records into `just_audio` [AudioSource]
 /// instances and `audio_service` [MediaItem] metadata entries.
 class AudioSourceResolver {
   /// Creates an [AudioSourceResolver].
-  const AudioSourceResolver();
+  const AudioSourceResolver({
+    this._artworkUriResolver = const CarArtworkUriResolver(),
+  });
+
+  final CarArtworkUriResolver _artworkUriResolver;
 
   /// Supported local audio file extensions for Melodica playback.
   static const Set<String> supportedExtensions = <String>{
@@ -53,8 +58,8 @@ class AudioSourceResolver {
     return null;
   }
 
-  /// Builds an `audio_service` [MediaItem] for lock-screen, notification, and
-  /// Bluetooth AVRCP display from [track].
+  /// Builds an `audio_service` [MediaItem] for lock-screen, notification,
+  /// Android Auto, and Bluetooth AVRCP display from [track].
   MediaItem buildMediaItem(Track track) {
     return MediaItem(
       id: track.id,
@@ -62,7 +67,10 @@ class AudioSourceResolver {
       artist: track.artist,
       album: track.album,
       duration: track.duration > Duration.zero ? track.duration : null,
-      artUri: _resolveArtUri(track.artworkCachePath),
+      artUri: _artworkUriResolver.resolveArtworkUri(
+        track.artworkCachePath,
+        useFallback: true,
+      ),
     );
   }
 
@@ -97,22 +105,5 @@ class AudioSourceResolver {
     }
 
     return false;
-  }
-
-  /// Converts a cached local artwork path or URI string into an [Uri].
-  Uri? _resolveArtUri(String? artworkCachePath) {
-    final String? trimmed = artworkCachePath?.trim();
-
-    if (trimmed == null || trimmed.isEmpty) {
-      return null;
-    }
-
-    final Uri? parsed = Uri.tryParse(trimmed);
-
-    if (parsed != null && parsed.hasScheme && parsed.scheme.length > 1) {
-      return parsed;
-    }
-
-    return Uri.file(trimmed);
   }
 }
