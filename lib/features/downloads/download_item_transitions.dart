@@ -10,6 +10,8 @@ DownloadItem applyCancelledTransition(DownloadItem current) {
     bytesReceived: 0,
     clearTotalBytes: true,
     clearStagingPath: true,
+    clearArtworkBytes: true,
+    clearArtworkMimeType: true,
     clearErrorMessage: true,
   );
 }
@@ -24,6 +26,8 @@ DownloadItem applyRetriedTransition(DownloadItem current) {
     bytesReceived: 0,
     clearTotalBytes: true,
     clearStagingPath: true,
+    clearArtworkBytes: true,
+    clearArtworkMimeType: true,
     clearErrorMessage: true,
   );
 }
@@ -40,6 +44,8 @@ DownloadItem applyFailedTransition(
     bytesReceived: 0,
     clearTotalBytes: true,
     clearStagingPath: true,
+    clearArtworkBytes: true,
+    clearArtworkMimeType: true,
     errorMessage: errorMessage,
   );
 }
@@ -74,6 +80,8 @@ DownloadItem applySavedMetadataTransition(
     progress: 1.0,
     bytesReceived: completedBytes,
     totalBytes: completedBytes,
+    clearArtworkBytes: true,
+    clearArtworkMimeType: true,
     clearErrorMessage: true,
   );
 }

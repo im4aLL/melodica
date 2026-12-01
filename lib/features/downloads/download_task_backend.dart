@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/models/download_item.dart';
 import '../../core/models/persistence_failure.dart';
+import '../../core/platform/metadata/metadata_models.dart';
 import 'direct_audio_download_manager.dart';
 
 export 'live_download_task_backend.dart';
@@ -52,8 +53,12 @@ abstract interface class DownloadTaskBackend {
   /// Cancels active downloads and clears download history.
   void clearAll();
 
-  /// Commits reviewed save-time metadata for [id].
-  void saveReviewedMetadata({
+  /// Reads embedded metadata from [stagingPath] when supported, or `null`.
+  Future<ExtractedAudioMetadata?> readStagingMetadata(String? stagingPath);
+
+  /// Commits reviewed save-time metadata for [id], returning `null` on success
+  /// or an actionable error message on failure.
+  Future<String?> saveReviewedMetadata({
     required String id,
     required String title,
     required String artist,

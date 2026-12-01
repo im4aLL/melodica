@@ -678,9 +678,15 @@ void main() {
     });
 
     test('falls back for empty metadata and ignores unknown ids', () async {
+      final String stagingPath = await createStagingFile(
+        stagingDirectory,
+        'old_name.mp3',
+        bytesLength: 1024,
+      );
       await repository.upsertDownload(
         buildDownloadItem(
           id: 'dl_review',
+          stagingPath: stagingPath,
           suggestedFileName: 'old_name.mp3',
           title: 'Old Name',
         ),

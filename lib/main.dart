@@ -45,6 +45,10 @@ Future<void> main() async {
     downloadRepository: downloadRepository,
     stagingStore: downloadStagingStore,
     notificationService: downloadNotificationService,
+    metadataService: metadataService,
+    mediaStorageGateway: mediaStorageGateway,
+    trackRepository: trackRepository,
+    artworkCacheService: artworkCacheService,
   );
   final DownloadsController downloadsController = DownloadsController.live(
     downloadManager: downloadManager,

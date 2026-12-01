@@ -33,6 +33,11 @@ class DownloadItem {
     this.artist,
     this.albumArtist,
     this.album,
+    this.duration,
+    this.artworkBytes,
+    this.artworkMimeType,
+    this.trackNumber,
+    this.discNumber,
     this.progress = 0.0,
     this.bytesReceived = 0,
     this.totalBytes,
@@ -66,6 +71,21 @@ class DownloadItem {
   /// Auto-read or edited album name.
   final String? album;
 
+  /// Auto-read audio stream duration, if determined.
+  final Duration? duration;
+
+  /// Auto-read embedded cover artwork bytes from the staging file, if any.
+  final Uint8List? artworkBytes;
+
+  /// MIME type of [artworkBytes], if present.
+  final String? artworkMimeType;
+
+  /// Auto-read 1-based track number, if present.
+  final int? trackNumber;
+
+  /// Auto-read 1-based disc number, if present.
+  final int? discNumber;
+
   /// Normalized progress from `0.0` to `1.0`.
   final double progress;
 
@@ -94,6 +114,16 @@ class DownloadItem {
     String? albumArtist,
     bool clearAlbumArtist = false,
     String? album,
+    Duration? duration,
+    bool clearDuration = false,
+    Uint8List? artworkBytes,
+    bool clearArtworkBytes = false,
+    String? artworkMimeType,
+    bool clearArtworkMimeType = false,
+    int? trackNumber,
+    bool clearTrackNumber = false,
+    int? discNumber,
+    bool clearDiscNumber = false,
     double? progress,
     int? bytesReceived,
     int? totalBytes,
@@ -112,6 +142,14 @@ class DownloadItem {
       artist: artist ?? this.artist,
       albumArtist: clearAlbumArtist ? null : (albumArtist ?? this.albumArtist),
       album: album ?? this.album,
+      duration: clearDuration ? null : (duration ?? this.duration),
+      artworkBytes:
+          clearArtworkBytes ? null : (artworkBytes ?? this.artworkBytes),
+      artworkMimeType: clearArtworkMimeType
+          ? null
+          : (artworkMimeType ?? this.artworkMimeType),
+      trackNumber: clearTrackNumber ? null : (trackNumber ?? this.trackNumber),
+      discNumber: clearDiscNumber ? null : (discNumber ?? this.discNumber),
       progress: progress ?? this.progress,
       bytesReceived: bytesReceived ?? this.bytesReceived,
       totalBytes: clearTotalBytes ? null : (totalBytes ?? this.totalBytes),

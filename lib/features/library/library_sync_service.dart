@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../core/artwork/artwork_cache_service.dart';
 import '../../core/database/track_repository.dart';
 import '../../core/models/track.dart';
+import '../../core/models/track_id.dart';
 import '../../core/platform/media_storage/media_storage_gateway.dart';
 import '../../core/platform/media_storage/media_storage_models.dart';
 import '../../core/platform/metadata/metadata_models.dart';
@@ -316,35 +317,12 @@ class LibrarySyncService {
 
   /// Derives a deterministic [Track.id] for a newly discovered [ScannedAudioFile].
   static String _deriveTrackId(ScannedAudioFile scanned) {
-    if (scanned.mediaStoreId != null) {
-      return 'ms_${scanned.mediaStoreId}';
-    }
-
-    final String? filePath = scanned.filePath;
-
-    if (filePath != null && filePath.isNotEmpty) {
-      return 'fp_${_fnv1aHex(filePath)}';
-    }
-
-    final String? contentUri = scanned.contentUri;
-
-    if (contentUri != null && contentUri.isNotEmpty) {
-      return 'uri_${_fnv1aHex(contentUri)}';
-    }
-
-    return 'fn_${_fnv1aHex(scanned.fileName)}';
-  }
-
-  /// Computes a deterministic 31-bit FNV-1a hex digest for stable IDs.
-  static String _fnv1aHex(String input) {
-    int hash = 0x811c9dc5;
-
-    for (final int unit in input.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0x7fffffff;
-    }
-
-    return hash.toRadixString(16).padLeft(8, '0');
+    return deriveDeterministicTrackId(
+      fileName: scanned.fileName,
+      mediaStoreId: scanned.mediaStoreId,
+      filePath: scanned.filePath,
+      contentUri: scanned.contentUri,
+    );
   }
 
   /// Extracts a clean display title from [fileName] without its extension.

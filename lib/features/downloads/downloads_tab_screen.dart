@@ -13,6 +13,7 @@ import '../../core/models/download_item.dart';
 import '../../core/widgets/editorial_header.dart';
 import '../../core/widgets/empty_error_state.dart';
 import '../../core/widgets/pressable_scale.dart';
+import '../library/library_controller.dart';
 import '../library/widgets/library_feedback.dart';
 import 'downloads_controller.dart';
 import 'widgets/download_item_row.dart';
@@ -180,22 +181,33 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
   /// Opens the Review & Save bottom sheet for [item].
   Future<void> _handleOpenReviewSheet(DownloadItem item) {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+    final LibraryController? libraryController =
+        MelodicaShellScope.maybeOf(context)?.libraryController;
+
     return showReviewAndSaveSheet(
       context: context,
       item: item,
+      loadStagingMetadata: _controller.readStagingMetadata,
       onSave: ({
         required String title,
         required String artist,
         required String album,
         required String fileName,
-      }) {
-        _controller.saveReviewedMetadata(
+      }) async {
+        final String? error = await _controller.saveReviewedMetadata(
           id: item.id,
           title: title,
           artist: artist,
           album: album,
           fileName: fileName,
         );
+
+        if (error != null) {
+          return error;
+        }
+
+        await libraryController?.loadTracks();
+
         final String displayTitle = title.trim().isEmpty
             ? DownloadsController.deriveTitleFromFileName(fileName)
             : title.trim();
@@ -203,6 +215,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
           messenger,
           'Saved "$displayTitle" to Music/Melodica/.',
         );
+        return null;
       },
     );
   }

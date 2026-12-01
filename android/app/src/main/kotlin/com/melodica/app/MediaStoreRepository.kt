@@ -115,6 +115,20 @@ internal class MediaStoreRepository(
                     "dateAddedMs" to System.currentTimeMillis(),
                 )
                 mainHandler.post { result.success(committed) }
+            } catch (error: java.io.IOException) {
+                insertedUri?.let { orphanUri ->
+                    runCatching { activity.contentResolver.delete(orphanUri, null, null) }
+                }
+                val isLowStorage = isLowStorageError(error)
+                val code = if (isLowStorage) "INSUFFICIENT_STORAGE" else "COMMIT_FAILED"
+                val message = if (isLowStorage) {
+                    "Not enough storage space to save this file to Music/Melodica/."
+                } else {
+                    error.message ?: "Failed to commit staged file."
+                }
+                mainHandler.post {
+                    result.error(code, message, null)
+                }
             } catch (error: Exception) {
                 insertedUri?.let { orphanUri ->
                     runCatching { activity.contentResolver.delete(orphanUri, null, null) }
@@ -421,19 +435,55 @@ internal class MediaStoreRepository(
         }
     }
 
-    /** Rejects path separators and traversal segments in [desiredFileName]. */
+    /**
+     * Rejects path separators and exact `.` / `..` segments in [desiredFileName],
+     * and sanitizes illegal filesystem characters (`:*?"<>|` and control chars)
+     * while preserving valid ellipses and extensions.
+     */
     private fun sanitizeFileName(desiredFileName: String): String? {
         val trimmed = desiredFileName.trim()
         if (trimmed.isEmpty() ||
             trimmed == "." ||
             trimmed == ".." ||
             trimmed.contains('/') ||
-            trimmed.contains('\\') ||
-            trimmed.contains("..")
+            trimmed.contains('\\')
         ) {
             return null
         }
-        return trimmed
+
+        val dotIndex = trimmed.lastIndexOf('.')
+        val hasExtension = dotIndex > 0 && dotIndex < trimmed.length - 1
+        val rawBase = if (hasExtension) trimmed.substring(0, dotIndex) else trimmed
+        val rawExt = if (hasExtension) trimmed.substring(dotIndex) else ""
+
+        val sanitizedBase = ILLEGAL_FILENAME_CHARS_REGEX.replace(rawBase, "_")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .trim('.')
+            .trim()
+        val sanitizedExt = ILLEGAL_FILENAME_CHARS_REGEX.replace(rawExt, "")
+            .replace(Regex("\\s+"), "")
+
+        if (sanitizedBase.isEmpty() || sanitizedBase == "." || sanitizedBase == "..") {
+            return null
+        }
+        return "$sanitizedBase$sanitizedExt"
+    }
+
+    /**
+     * Walks the exception cause chain for `ErrnoException(ENOSPC)` or common
+     * low-storage error messages.
+     */
+    private fun isLowStorageError(error: Throwable): Boolean {
+        return generateSequence(error) { it.cause }.any { cause ->
+            (cause is android.system.ErrnoException &&
+                cause.errno == android.system.OsConstants.ENOSPC) ||
+                cause.message?.let { msg ->
+                    msg.contains("ENOSPC", ignoreCase = true) ||
+                        msg.contains("No space left", ignoreCase = true) ||
+                        msg.contains("not enough space", ignoreCase = true)
+                } == true
+        }
     }
 
     /** Returns `true` when [relativePath] is inside `Music/Melodica/`. */
@@ -455,6 +505,7 @@ internal class MediaStoreRepository(
     companion object {
         private const val WATCHED_RELATIVE_PATH = "Music/Melodica/"
         private const val REQUEST_DELETE_MEDIA_CODE = 10042
+        private val ILLEGAL_FILENAME_CHARS_REGEX = Regex("[:*?\"<>|\\x00-\\x1F]")
 
         private val SUPPORTED_EXTENSIONS = setOf(
             ".mp3",

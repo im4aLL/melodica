@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/models/download_item.dart';
 import '../../core/models/persistence_failure.dart';
+import '../../core/platform/metadata/metadata_models.dart';
 import 'direct_audio_download_manager.dart';
 import 'download_task_backend.dart';
 
@@ -96,23 +97,35 @@ class LiveDownloadTaskBackend implements DownloadTaskBackend {
   }
 
   @override
-  void saveReviewedMetadata({
+  Future<ExtractedAudioMetadata?> readStagingMetadata(String? stagingPath) {
+    return _downloadManager.readStagingMetadata(stagingPath);
+  }
+
+  @override
+  Future<String?> saveReviewedMetadata({
     required String id,
     required String title,
     required String artist,
     required String album,
     required String fileName,
-  }) {
-    _runLiveAction(
-      'saveReviewedMetadata',
-      () => _downloadManager.saveReviewedMetadata(
+  }) async {
+    try {
+      return await _downloadManager.saveReviewedMetadata(
         id: id,
         title: title,
         artist: artist,
         album: album,
         fileName: fileName,
-      ),
-    );
+      );
+    } on Object catch (error) {
+      debugPrint('DownloadsController.saveReviewedMetadata failed: $error');
+
+      if (!_isDisposed && _downloadManager.initializationError != null) {
+        _initializationError = _downloadManager.initializationError;
+        _notifyChanged();
+      }
+      return 'Could not save file to Music/Melodica/.';
+    }
   }
 
   @override

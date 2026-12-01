@@ -3,13 +3,19 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/artwork/artwork_cache_service.dart';
 import '../../core/database/download_repository.dart';
+import '../../core/database/track_repository.dart';
 import '../../core/models/download_item.dart';
 import '../../core/models/persistence_failure.dart';
 import '../../core/platform/downloads/download_notification_service.dart';
+import '../../core/platform/media_storage/media_storage_gateway.dart';
+import '../../core/platform/metadata/metadata_models.dart';
+import '../../core/platform/metadata/metadata_service.dart';
 import 'audio_url_validator.dart';
 import 'download_item_transitions.dart';
 import 'download_notification_coordinator.dart';
+import 'download_save_coordinator.dart';
 import 'download_staging_store.dart';
 import 'download_startup_reconciler.dart';
 import 'download_title_formatter.dart';
@@ -31,6 +37,10 @@ class DirectAudioDownloadManager {
     AudioDownloader? downloader,
     DownloadNotificationService notificationService =
         const NoopDownloadNotificationService(),
+    MetadataService? metadataService,
+    MediaStorageGateway? mediaStorageGateway,
+    TrackRepository? trackRepository,
+    ArtworkCacheService? artworkCacheService,
     this.maxConcurrentDownloads = 3,
     this.notificationThrottleInterval = const Duration(seconds: 1),
     DownloadClock? clock,
@@ -46,6 +56,12 @@ class DirectAudioDownloadManager {
        _startupReconciler = DownloadStartupReconciler(
          downloadRepository: _downloadRepository,
          stagingStore: stagingStore,
+       ),
+       _saveCoordinator = DownloadSaveCoordinator(
+         metadataService: metadataService,
+         mediaStorageGateway: mediaStorageGateway,
+         trackRepository: trackRepository,
+         artworkCacheService: artworkCacheService,
        ) {
     if (maxConcurrentDownloads <= 0) {
       throw ArgumentError.value(
@@ -68,12 +84,14 @@ class DirectAudioDownloadManager {
   final DownloadClock _clock;
   final DownloadNotificationCoordinator _notificationCoordinator;
   final DownloadStartupReconciler _startupReconciler;
+  final DownloadSaveCoordinator _saveCoordinator;
 
   final List<DownloadItem> _items = <DownloadItem>[];
   final Queue<String> _pendingQueue = Queue<String>();
   final Map<String, AudioDownloadCancelToken> _activeTokens =
       <String, AudioDownloadCancelToken>{};
   final Map<String, int> _attempts = <String, int>{};
+  final Set<String> _savingIds = <String>{};
   final Set<Future<void>> _pendingWrites = <Future<void>>{};
   final StreamController<List<DownloadItem>> _itemsController =
       StreamController<List<DownloadItem>>.broadcast();
@@ -344,9 +362,19 @@ class DirectAudioDownloadManager {
     await _notificationCoordinator.cancel();
   }
 
-  /// Persists reviewed save-time metadata for [id] and transitions it to
-  /// [DownloadStatus.saved].
-  Future<void> saveReviewedMetadata({
+  /// Reads embedded audio metadata from [stagingPath] when [MetadataService]
+  /// is configured, returning `null` otherwise.
+  Future<ExtractedAudioMetadata?> readStagingMetadata(String? stagingPath) {
+    return _saveCoordinator.readStagingMetadata(stagingPath);
+  }
+
+  /// Persists reviewed save-time metadata for [id], commits the staged file
+  /// into `Music/Melodica/` when [MediaStorageGateway] is wired, and
+  /// transitions it to [DownloadStatus.saved].
+  ///
+  /// Returns `null` on success or a user-facing error message if committing
+  /// failed (preserving the staging file and [DownloadStatus.readyToSave]).
+  Future<String?> saveReviewedMetadata({
     required String id,
     required String title,
     required String artist,
@@ -358,26 +386,84 @@ class DirectAudioDownloadManager {
     final int index = _indexById(id);
 
     if (index == -1) {
-      return;
+      return null;
     }
 
     final DownloadItem current = _items[index];
-    final DownloadItem saved = applySavedMetadataTransition(
-      current,
-      title: title,
-      artist: artist,
-      album: album,
-      fileName: fileName,
-    );
 
-    _items[index] = saved;
-    _emitItems();
+    if (_savingIds.contains(id) ||
+        current.status != DownloadStatus.readyToSave) {
+      return null;
+    }
 
-    await _trackWrite(
-      operation: 'save_download_metadata',
-      userMessage: 'Could not save track metadata.',
-      action: () => _downloadRepository.upsertDownload(saved),
-    );
+    _savingIds.add(id);
+    try {
+      if (_saveCoordinator.hasLiveCommitPipeline) {
+        final DownloadSaveResult saveResult = await _saveCoordinator
+            .commitToLibrary(
+              current,
+              title: title,
+              artist: artist,
+              album: album,
+              fileName: fileName,
+            );
+
+        if (!saveResult.isSuccess) {
+          final String message =
+              saveResult.errorMessage ??
+              'Could not save file to Music/Melodica/.';
+          _emitPersistenceFailure(
+            operation: 'save_download_to_mediastore',
+            message: message,
+            cause: saveResult.cause ?? StateError(message),
+          );
+          return message;
+        }
+
+        final int latestIndex = _indexById(id);
+        if (latestIndex != -1) {
+          final DownloadItem saved = applySavedMetadataTransition(
+            _items[latestIndex],
+            title: saveResult.resolvedTitle!,
+            artist: saveResult.resolvedArtist!,
+            album: saveResult.resolvedAlbum!,
+            fileName: saveResult.committed!.resolvedFileName,
+          ).copyWith(clearStagingPath: true);
+
+          _items[latestIndex] = saved;
+          _emitItems();
+
+          await _trackWrite(
+            operation: 'save_download_metadata',
+            userMessage: 'Could not save track metadata.',
+            action: () => _downloadRepository.upsertDownload(saved),
+          );
+        }
+
+        await _stagingStore.deleteIfExistsSafely(current.stagingPath);
+        return null;
+      }
+
+      final DownloadItem saved = applySavedMetadataTransition(
+        current,
+        title: title,
+        artist: artist,
+        album: album,
+        fileName: fileName,
+      );
+
+      _items[index] = saved;
+      _emitItems();
+
+      await _trackWrite(
+        operation: 'save_download_metadata',
+        userMessage: 'Could not save track metadata.',
+        action: () => _downloadRepository.upsertDownload(saved),
+      );
+      return null;
+    } finally {
+      _savingIds.remove(id);
+    }
   }
 
   /// Cancels active work, dismisses any active notification, and closes
@@ -572,7 +658,7 @@ class DirectAudioDownloadManager {
     }
 
     if (result.isCompleted) {
-      await _completeAttempt(index, current, result);
+      await _completeAttempt(index, current, result, attempt, token);
       return;
     }
 
@@ -606,28 +692,60 @@ class DirectAudioDownloadManager {
     );
   }
 
-  /// Transitions [current] at [index] to [DownloadStatus.readyToSave] and
-  /// persists the completed record, reverting to [DownloadStatus.failed] if
-  /// persistence throws.
+  /// Transitions [current] at [index] to [DownloadStatus.readyToSave] after
+  /// extracting any embedded metadata from the staged file, reverting to
+  /// [DownloadStatus.failed] if persistence throws.
   Future<void> _completeAttempt(
     int index,
     DownloadItem current,
     HttpAudioDownloadResult result,
+    int attempt,
+    AudioDownloadCancelToken token,
   ) async {
-    final String finalFileName =
-        result.suggestedFileName ?? current.suggestedFileName;
-    final DownloadItem ready = current.copyWith(
+    final String finalFileName = sanitizeDownloadFileName(
+      result.suggestedFileName ?? current.suggestedFileName,
+      fallback: current.suggestedFileName,
+    );
+    final ExtractedAudioMetadata? metadata = await _saveCoordinator
+        .readStagingMetadata(result.stagingPath);
+
+    if (_isDisposed || token.isCancelled || _attempts[current.id] != attempt) {
+      await _stagingStore.deleteIfExistsSafely(result.stagingPath);
+      return;
+    }
+
+    final int latestIndex = _indexById(current.id);
+    if (latestIndex == -1 ||
+        _items[latestIndex].status != DownloadStatus.downloading) {
+      await _stagingStore.deleteIfExistsSafely(result.stagingPath);
+      return;
+    }
+
+    final String resolvedTitle =
+        (metadata?.title != null && metadata!.title!.trim().isNotEmpty)
+        ? metadata.title!.trim()
+        : deriveDownloadTitleFromFileName(finalFileName);
+
+    final DownloadItem ready = _items[latestIndex].copyWith(
       status: DownloadStatus.readyToSave,
       stagingPath: result.stagingPath,
       suggestedFileName: finalFileName,
-      title: deriveDownloadTitleFromFileName(finalFileName),
+      title: resolvedTitle,
+      artist: metadata?.artist,
+      albumArtist: metadata?.albumArtist,
+      album: metadata?.album,
+      duration: metadata?.duration,
+      artworkBytes: metadata?.artworkBytes,
+      artworkMimeType: metadata?.artworkMimeType,
+      trackNumber: metadata?.trackNumber,
+      discNumber: metadata?.discNumber,
       progress: 1.0,
       bytesReceived: result.bytesReceived,
       totalBytes: result.totalBytes ?? result.bytesReceived,
       clearErrorMessage: true,
     );
 
-    _items[index] = ready;
+    _items[latestIndex] = ready;
     _emitItems();
 
     final bool persisted = await _trackWrite(

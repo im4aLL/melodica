@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/fixtures/mock_fixtures.dart';
 import '../../core/models/download_item.dart';
 import '../../core/models/persistence_failure.dart';
+import '../../core/platform/metadata/metadata_models.dart';
 import 'audio_url_validator.dart';
 import 'direct_audio_download_manager.dart';
 import 'download_task_backend.dart';
@@ -156,16 +157,23 @@ class DownloadsController extends ChangeNotifier {
   /// Clears all items from the download list and cancels any active transfers.
   void clearAll() => _backend.clearAll();
 
+  /// Reads embedded audio metadata from [stagingPath] when backed by a live
+  /// [MetadataService], or returns `null` otherwise.
+  Future<ExtractedAudioMetadata?> readStagingMetadata(String? stagingPath) {
+    return _backend.readStagingMetadata(stagingPath);
+  }
+
   /// Commits edited save-time metadata for [id] and transitions it to
-  /// [DownloadStatus.saved].
-  void saveReviewedMetadata({
+  /// [DownloadStatus.saved], returning `null` on success or an error message
+  /// if committing failed.
+  Future<String?> saveReviewedMetadata({
     required String id,
     required String title,
     required String artist,
     required String album,
     required String fileName,
   }) {
-    _backend.saveReviewedMetadata(
+    return _backend.saveReviewedMetadata(
       id: id,
       title: title,
       artist: artist,

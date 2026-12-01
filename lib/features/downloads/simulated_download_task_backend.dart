@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/models/download_item.dart';
 import '../../core/models/persistence_failure.dart';
+import '../../core/platform/metadata/metadata_models.dart';
 import 'download_item_transitions.dart';
 import 'download_task_backend.dart';
 import 'download_title_formatter.dart';
@@ -153,18 +154,23 @@ class SimulatedDownloadTaskBackend implements DownloadTaskBackend {
   }
 
   @override
-  void saveReviewedMetadata({
+  Future<ExtractedAudioMetadata?> readStagingMetadata(String? stagingPath) {
+    return Future<ExtractedAudioMetadata?>.value();
+  }
+
+  @override
+  Future<String?> saveReviewedMetadata({
     required String id,
     required String title,
     required String artist,
     required String album,
     required String fileName,
-  }) {
+  }) async {
     _cancelTimer(id);
     final int index = _indexById(id);
 
     if (index == -1) {
-      return;
+      return null;
     }
 
     final DownloadItem current = _items[index];
@@ -174,9 +180,13 @@ class SimulatedDownloadTaskBackend implements DownloadTaskBackend {
       title: title,
       artist: artist,
       album: album,
-      fileName: fileName,
+      fileName: sanitizeDownloadFileName(
+        fileName,
+        fallback: current.suggestedFileName,
+      ),
     );
     _notifyChanged();
+    return null;
   }
 
   @override

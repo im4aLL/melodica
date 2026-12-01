@@ -42,6 +42,58 @@ String deriveDownloadTitleFromFileName(String fileName) {
       .join(' ');
 }
 
+/// Sanitizes [fileName] by replacing illegal filesystem characters (`:*?"<>|`,
+/// path separators, and control characters) while preserving its extension.
+///
+/// Falls back to [fallback] when the sanitized base name is empty or invalid.
+String sanitizeDownloadFileName(
+  String fileName, {
+  String fallback = 'downloaded_track.mp3',
+}) {
+  final String trimmed = fileName.trim();
+  if (trimmed.isEmpty || trimmed == '.' || trimmed == '..') {
+    return fallback;
+  }
+
+  final int dotIndex = trimmed.lastIndexOf('.');
+  final bool hasExtension = dotIndex > 0 && dotIndex < trimmed.length - 1;
+  final String rawBase = hasExtension ? trimmed.substring(0, dotIndex) : trimmed;
+  final String rawExt = hasExtension ? trimmed.substring(dotIndex) : '';
+
+  final String sanitizedBase = rawBase
+      .replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F]'), '_')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(RegExp(r'^[.\s]+|[.\s]+$'), '');
+  final String sanitizedExt = rawExt
+      .replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F\s]'), '');
+
+  if (sanitizedBase.isEmpty || sanitizedBase == '.' || sanitizedBase == '..') {
+    return fallback;
+  }
+
+  return '$sanitizedBase$sanitizedExt';
+}
+
+/// Formats [duration] into `m:ss` or `h:mm:ss` for download preview surfaces.
+String formatDownloadDuration(Duration duration) {
+  final int totalSeconds = duration.inSeconds;
+  if (totalSeconds <= 0) {
+    return '0:00';
+  }
+
+  final int hours = totalSeconds ~/ 3600;
+  final int minutes = (totalSeconds % 3600) ~/ 60;
+  final int seconds = totalSeconds % 60;
+  final String paddedSeconds = seconds.toString().padLeft(2, '0');
+
+  if (hours > 0) {
+    final String paddedMinutes = minutes.toString().padLeft(2, '0');
+    return '$hours:$paddedMinutes:$paddedSeconds';
+  }
+
+  return '$minutes:$paddedSeconds';
+}
+
 /// Formats [bytes] into a compact human-readable size string for download UI
 /// surfaces.
 String formatDownloadBytes(int bytes) {

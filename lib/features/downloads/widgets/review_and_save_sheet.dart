@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -7,24 +10,35 @@ import '../../../app/theme/melodica_spacing.dart';
 import '../../../app/theme/melodica_typography.dart';
 import '../../../core/fixtures/mock_fixtures.dart';
 import '../../../core/models/download_item.dart';
+import '../../../core/platform/metadata/metadata_models.dart';
 import '../../../core/widgets/artwork_frame.dart';
 import '../../../core/widgets/melodica_bottom_sheet.dart';
 import '../../../core/widgets/pressable_scale.dart';
+import '../download_title_formatter.dart';
 import '../downloads_controller.dart';
 
 /// Callback signature invoked when the user confirms save-time metadata.
-typedef SaveReviewedMetadataCallback = void Function({
+///
+/// Returns `null` when saving succeeded, or a user-facing error message when
+/// committing failed.
+typedef SaveReviewedMetadataCallback = Future<String?> Function({
   required String title,
   required String artist,
   required String album,
   required String fileName,
 });
 
+/// Optional callback for lazily loading embedded metadata from [stagingPath].
+typedef StagingMetadataLoader = Future<ExtractedAudioMetadata?> Function(
+  String? stagingPath,
+);
+
 /// Opens the Review & Save metadata editing bottom sheet for [item].
 Future<void> showReviewAndSaveSheet({
   required BuildContext context,
   required DownloadItem item,
   required SaveReviewedMetadataCallback onSave,
+  StagingMetadataLoader? loadStagingMetadata,
 }) {
   return showMelodicaBottomSheet<void>(
     context: context,
@@ -34,6 +48,7 @@ Future<void> showReviewAndSaveSheet({
       return _ReviewAndSaveSheetBody(
         item: item,
         onSave: onSave,
+        loadStagingMetadata: loadStagingMetadata,
       );
     },
   );
@@ -45,10 +60,12 @@ class _ReviewAndSaveSheetBody extends StatefulWidget {
   const _ReviewAndSaveSheetBody({
     required this.item,
     required this.onSave,
+    this.loadStagingMetadata,
   });
 
   final DownloadItem item;
   final SaveReviewedMetadataCallback onSave;
+  final StagingMetadataLoader? loadStagingMetadata;
 
   @override
   State<_ReviewAndSaveSheetBody> createState() =>
@@ -63,7 +80,11 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
   late final TextEditingController _albumController;
   late final TextEditingController _fileNameController;
   late final String _fileExtension;
+  Uint8List? _artworkBytes;
+  Duration? _duration;
   String? _fileNameError;
+  String? _saveError;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -71,6 +92,8 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
     final ({String baseName, String extension}) parts =
         DownloadsController.splitFileName(widget.item.suggestedFileName);
     _fileExtension = parts.extension;
+    _artworkBytes = widget.item.artworkBytes;
+    _duration = widget.item.duration;
 
     _titleController = TextEditingController(
       text: widget.item.title ??
@@ -87,6 +110,42 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
     _fileNameController = TextEditingController(
       text: parts.baseName,
     );
+
+    if (_artworkBytes == null &&
+        widget.item.stagingPath != null &&
+        widget.loadStagingMetadata != null) {
+      unawaited(_loadMissingMetadata());
+    }
+  }
+
+  /// Lazily loads embedded artwork and duration from the staging file when not
+  /// already present on [widget.item] (for example after an app restart).
+  Future<void> _loadMissingMetadata() async {
+    final ExtractedAudioMetadata? metadata = await widget.loadStagingMetadata!(
+      widget.item.stagingPath,
+    );
+    if (!mounted || metadata == null) {
+      return;
+    }
+
+    setState(() {
+      if (metadata.hasArtwork) {
+        _artworkBytes = metadata.artworkBytes;
+      }
+      if (metadata.duration != null) {
+        _duration = metadata.duration;
+      }
+      if (_artistController.text.isEmpty &&
+          metadata.artist != null &&
+          metadata.artist!.isNotEmpty) {
+        _artistController.text = metadata.artist!;
+      }
+      if (_albumController.text.isEmpty &&
+          metadata.album != null &&
+          metadata.album!.isNotEmpty) {
+        _albumController.text = metadata.album!;
+      }
+    });
   }
 
   @override
@@ -98,7 +157,8 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
     super.dispose();
   }
 
-  /// Validates [baseName] for empty values, path separators, or dot segments.
+  /// Validates [baseName] for empty values, dot-only values, path separators,
+  /// or dot segments.
   String? _validateFileBaseName(String baseName) {
     if (baseName.isEmpty) {
       return 'Filename cannot be empty.';
@@ -109,11 +169,18 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
         baseName == '..') {
       return 'Filename cannot contain / or \\ or be "." / "..".';
     }
+    if (baseName.replaceAll(RegExp(r'^[.\s]+|[.\s]+$'), '').isEmpty) {
+      return 'Filename cannot consist only of dots.';
+    }
     return null;
   }
 
   /// Validates the edited filename and commits metadata via [widget.onSave].
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSaving) {
+      return;
+    }
+
     final String baseName = _fileNameController.text.trim();
     final String? validationError = _validateFileBaseName(baseName);
     if (validationError != null) {
@@ -123,13 +190,35 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
       return;
     }
 
-    final String finalFileName = '$baseName$_fileExtension';
-    widget.onSave(
+    final String finalFileName = sanitizeDownloadFileName(
+      '$baseName$_fileExtension',
+      fallback: widget.item.suggestedFileName,
+    );
+
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+
+    final String? error = await widget.onSave(
       title: _titleController.text.trim(),
       artist: _artistController.text.trim(),
       album: _albumController.text.trim(),
       fileName: finalFileName,
     );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (error != null) {
+      setState(() {
+        _isSaving = false;
+        _saveError = error;
+      });
+      return;
+    }
+
     Navigator.of(context).pop();
   }
 
@@ -139,10 +228,23 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
     final String extensionLabel = _fileExtension.isEmpty
         ? 'AUDIO'
         : _fileExtension.replaceFirst('.', '').toUpperCase();
+    final List<String> detailParts = <String>[extensionLabel];
+    if (sizeBytes > 0) {
+      detailParts.add(DownloadsController.formatBytes(sizeBytes));
+    }
+    if (_duration != null && _duration! > Duration.zero) {
+      detailParts.add(formatDownloadDuration(_duration!));
+    }
+
+    final ImageProvider<Object>? artworkProvider =
+        (_artworkBytes != null && _artworkBytes!.isNotEmpty)
+        ? MemoryImage(_artworkBytes!)
+        : null;
 
     return Row(
       children: <Widget>[
         ArtworkFrame(
+          imageProvider: artworkProvider,
           size: 64,
           borderRadius: MelodicaRadii.card,
           placeholderTint: MockFixtures.palettes.first.primaryAccent,
@@ -161,9 +263,7 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
               ),
               const SizedBox(height: MelodicaSpacing.xxs),
               Text(
-                sizeBytes > 0
-                    ? '$extensionLabel - ${DownloadsController.formatBytes(sizeBytes)}'
-                    : extensionLabel,
+                detailParts.join(' - '),
                 style: MelodicaTypography.bodySmall.copyWith(
                   color: colors.textSecondary,
                 ),
@@ -238,7 +338,7 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
         Expanded(
           child: PressableScale(
             semanticLabel: 'Cancel',
-            onTap: () => Navigator.of(context).pop(),
+            onTap: _isSaving ? null : () => Navigator.of(context).pop(),
             child: Container(
               height: 46,
               alignment: Alignment.center,
@@ -263,16 +363,18 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
         Expanded(
           child: PressableScale(
             semanticLabel: 'Save',
-            onTap: _handleSave,
+            onTap: _isSaving ? null : () => unawaited(_handleSave()),
             child: Container(
               height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: colors.accent,
+                color: _isSaving
+                    ? colors.accent.withValues(alpha: 0.65)
+                    : colors.accent,
                 borderRadius: MelodicaRadii.pillRadius,
               ),
               child: Text(
-                'Save',
+                _isSaving ? 'Saving...' : 'Save',
                 style: MelodicaTypography.labelMedium.copyWith(
                   color: colors.onAccent,
                 ),
@@ -288,30 +390,42 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
   Widget build(BuildContext context) {
     final MelodicaColors colors = context.melodicaColors;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Flexible(
-          child: Scrollbar(
-            thumbVisibility: true,
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _buildPreviewHeader(colors),
-                  const SizedBox(height: MelodicaSpacing.lg),
-                  _buildMetadataFields(),
-                ],
+    return PopScope(
+      canPop: !_isSaving,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Flexible(
+            child: Scrollbar(
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _buildPreviewHeader(colors),
+                    const SizedBox(height: MelodicaSpacing.lg),
+                    _buildMetadataFields(),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: MelodicaSpacing.md),
-        _buildActionButtons(colors),
-      ],
+          if (_saveError != null) ...<Widget>[
+            const SizedBox(height: MelodicaSpacing.sm),
+            Text(
+              _saveError!,
+              style: MelodicaTypography.bodySmall.copyWith(
+                color: colors.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: MelodicaSpacing.md),
+          _buildActionButtons(colors),
+        ],
+      ),
     );
   }
 }

@@ -1,6 +1,6 @@
 # 16 - Save-Time Metadata Review & MediaStore Commit
 
-- **Status**: Todo
+- **Status**: Done
 - **Phase**: Phase 2 - Functional
 - **Depends On**: 10, 11, 15
 
@@ -10,14 +10,14 @@ Connect the Review & Save bottom sheet to staged downloaded files so Melodica au
 
 ## Scope / Tasks
 
-- [ ] When a download enters `Ready to Save`, read embedded metadata (Title, Artist, Album, Album Artist, artwork, duration) from the staging file and derive a clean default filename (from `Content-Disposition` or URL path, preserving extension).
-- [ ] Pre-populate the **Review & Save** bottom sheet with auto-read artwork preview and editable Title, Artist, Album, and Filename fields.
-- [ ] Implement collision-safe filename resolution for `Music/Melodica/` (if `track.mp3` exists, automatically resolve to `track (1).mp3`, `track (2).mp3`, etc.; sanitize illegal filename characters).
-- [ ] On **Save**:
+- [x] When a download enters `Ready to Save`, read embedded metadata (Title, Artist, Album, Album Artist, artwork, duration) from the staging file and derive a clean default filename (from `Content-Disposition` or URL path, preserving extension).
+- [x] Pre-populate the **Review & Save** bottom sheet with auto-read artwork preview and editable Title, Artist, Album, and Filename fields.
+- [x] Implement collision-safe filename resolution for `Music/Melodica/` (if `track.mp3` exists, automatically resolve to `track (1).mp3`, `track (2).mp3`, etc.; sanitize illegal filename characters).
+- [x] On **Save**:
   - Write user-edited metadata tags back into the staged audio file where supported by the format/tagger.
   - Commit the file into `Music/Melodica/` via Android MediaStore (`MediaStorageGateway`).
   - Persist finalized metadata (with `has_custom_metadata` flag if edited) into SQLite `tracks`, mark download as `saved`, delete the staging file, and immediately refresh Library & Search.
-- [ ] Handle low-storage or MediaStore write failures gracefully without losing the staging file or crashing.
+- [x] Handle low-storage or MediaStore write failures gracefully without losing the staging file or crashing.
 
 ## Acceptance Criteria
 

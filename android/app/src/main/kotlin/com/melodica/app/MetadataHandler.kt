@@ -26,7 +26,7 @@ class MetadataHandler(context: Context) : MethodChannel.MethodCallHandler {
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "readMetadata" -> handleReadMetadata(call, result)
-            "writeMetadata" -> result.success(false)
+            "writeMetadata" -> handleWriteMetadata(call, result)
             else -> result.notImplemented()
         }
     }
@@ -60,6 +60,54 @@ class MetadataHandler(context: Context) : MethodChannel.MethodCallHandler {
                 mainHandler.post {
                     if (!isDisposed) {
                         result.success(payload)
+                    }
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            // Handler disposed concurrently with incoming platform call.
+        }
+    }
+
+    /** Validates arguments and writes supported audio tags on a background thread. */
+    private fun handleWriteMetadata(call: MethodCall, result: MethodChannel.Result) {
+        if (isDisposed) {
+            return
+        }
+
+        val filePath = call.argument<String>("filePath")?.trim()
+        if (filePath.isNullOrEmpty()) {
+            result.success(false)
+            return
+        }
+
+        val title = call.argument<String>("title")
+        val artist = call.argument<String>("artist")
+        val albumArtist = call.argument<String>("albumArtist")
+        val album = call.argument<String>("album")
+        val trackNumber = call.argument<Number>("trackNumber")?.toInt()
+        val discNumber = call.argument<Number>("discNumber")?.toInt()
+
+        try {
+            executor.execute {
+                if (isDisposed) {
+                    return@execute
+                }
+                val written = try {
+                    Id3v2TagWriter.writeMp3Tags(
+                        file = java.io.File(filePath),
+                        title = title,
+                        artist = artist,
+                        albumArtist = albumArtist,
+                        album = album,
+                        trackNumber = trackNumber,
+                        discNumber = discNumber,
+                    )
+                } catch (_: Exception) {
+                    false
+                }
+                mainHandler.post {
+                    if (!isDisposed) {
+                        result.success(written)
                     }
                 }
             }
