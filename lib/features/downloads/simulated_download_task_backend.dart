@@ -165,6 +165,7 @@ class SimulatedDownloadTaskBackend implements DownloadTaskBackend {
     required String artist,
     required String album,
     required String fileName,
+    Uint8List? artworkBytes,
   }) async {
     _cancelTimer(id);
     final int index = _indexById(id);
@@ -175,7 +176,7 @@ class SimulatedDownloadTaskBackend implements DownloadTaskBackend {
 
     final DownloadItem current = _items[index];
 
-    _items[index] = applySavedMetadataTransition(
+    final DownloadItem saved = applySavedMetadataTransition(
       current,
       title: title,
       artist: artist,
@@ -185,6 +186,9 @@ class SimulatedDownloadTaskBackend implements DownloadTaskBackend {
         fallback: current.suggestedFileName,
       ),
     );
+    _items[index] = (artworkBytes != null && artworkBytes.isNotEmpty)
+        ? saved.copyWith(artworkBytes: artworkBytes)
+        : saved;
     _notifyChanged();
     return null;
   }

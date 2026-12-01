@@ -92,6 +92,7 @@ Future<void> main() async {
     playlistRepository: playlistRepository,
     playbackStateRepository: playbackStateRepository,
     audioSessionController: audioSessionController,
+    artworkCacheService: artworkCacheService,
   );
   final LibraryController libraryController = LibraryController(
     mediaStorageGateway: mediaStorageGateway,

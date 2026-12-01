@@ -64,6 +64,7 @@ abstract interface class DownloadTaskBackend {
     required String artist,
     required String album,
     required String fileName,
+    Uint8List? artworkBytes,
   });
 
   /// Releases subscriptions, timers, and owned resources.

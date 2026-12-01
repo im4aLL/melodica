@@ -75,15 +75,21 @@ class DownloadUrlInput extends StatelessWidget {
             ),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Padding(
                 padding: const EdgeInsets.only(left: MelodicaSpacing.md),
-                child: Icon(
-                  Ionicons.linkOutline,
-                  size: 18,
-                  color: hasError
-                      ? colors.error
-                      : (isFocused ? colors.accent : colors.textMuted),
+                child: SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Icon(
+                      Ionicons.linkOutline,
+                      size: 18,
+                      color: hasError
+                          ? colors.error
+                          : (isFocused ? colors.accent : colors.textMuted),
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -91,9 +97,10 @@ class DownloadUrlInput extends StatelessWidget {
                   controller: controller,
                   focusNode: focusNode,
                   onChanged: onChanged,
-                  onSubmitted: (_) => onSubmit(),
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.go,
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.newline,
+                  minLines: 1,
+                  maxLines: 5,
                   autocorrect: false,
                   enableSuggestions: false,
                   style: MelodicaTypography.bodyLarge.copyWith(
@@ -102,7 +109,7 @@ class DownloadUrlInput extends StatelessWidget {
                   cursorColor: colors.accent,
                   decoration: InputDecoration(
                     filled: false,
-                    hintText: 'https://example.com/track.mp3',
+                    hintText: 'Paste audio URLs (one per line)',
                     hintStyle: MelodicaTypography.bodyLarge.copyWith(
                       color: colors.textMuted,
                     ),
@@ -118,7 +125,7 @@ class DownloadUrlInput extends StatelessWidget {
               ),
               if (hasText)
                 PressableScale(
-                  semanticLabel: 'Clear URL',
+                  semanticLabel: 'Clear URLs',
                   onTap: onClear,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
@@ -135,39 +142,44 @@ class DownloadUrlInput extends StatelessWidget {
                     ),
                   ),
                 ),
-              PressableScale(
-                semanticLabel: 'Paste URL',
-                onTap: onPaste,
-                child: Container(
-                  margin: const EdgeInsets.only(right: MelodicaSpacing.xs),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: MelodicaSpacing.sm,
-                    vertical: MelodicaSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceElevated,
-                    borderRadius: MelodicaRadii.artwork,
-                    border: Border.all(
-                      color: colors.borderHairline,
-                      width: MelodicaSpacing.hairline,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        Ionicons.clipboardOutline,
-                        size: 14,
-                        color: colors.textSecondary,
+              SizedBox(
+                height: 44,
+                child: Center(
+                  child: PressableScale(
+                    semanticLabel: 'Paste URLs',
+                    onTap: onPaste,
+                    child: Container(
+                      margin: const EdgeInsets.only(right: MelodicaSpacing.xs),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: MelodicaSpacing.sm,
+                        vertical: MelodicaSpacing.xs,
                       ),
-                      const SizedBox(width: MelodicaSpacing.xxs),
-                      Text(
-                        'Paste',
-                        style: MelodicaTypography.labelMedium.copyWith(
-                          color: colors.textSecondary,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceElevated,
+                        borderRadius: MelodicaRadii.artwork,
+                        border: Border.all(
+                          color: colors.borderHairline,
+                          width: MelodicaSpacing.hairline,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Ionicons.clipboardOutline,
+                            size: 14,
+                            color: colors.textSecondary,
+                          ),
+                          const SizedBox(width: MelodicaSpacing.xxs),
+                          Text(
+                            'Paste',
+                            style: MelodicaTypography.labelMedium.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

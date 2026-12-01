@@ -9,6 +9,8 @@ import '../../../app/theme/melodica_radii.dart';
 import '../../../app/theme/melodica_spacing.dart';
 import '../../../app/theme/melodica_typography.dart';
 import '../../../core/fixtures/mock_fixtures.dart';
+import '../../../core/metadata_lookup/musicbrainz_lookup_client.dart';
+import '../../../core/metadata_lookup/widgets/metadata_lookup_section.dart';
 import '../../../core/models/download_item.dart';
 import '../../../core/platform/metadata/metadata_models.dart';
 import '../../../core/widgets/artwork_frame.dart';
@@ -26,6 +28,7 @@ typedef SaveReviewedMetadataCallback = Future<String?> Function({
   required String artist,
   required String album,
   required String fileName,
+  Uint8List? artworkBytes,
 });
 
 /// Optional callback for lazily loading embedded metadata from [stagingPath].
@@ -39,6 +42,7 @@ Future<void> showReviewAndSaveSheet({
   required DownloadItem item,
   required SaveReviewedMetadataCallback onSave,
   StagingMetadataLoader? loadStagingMetadata,
+  MusicBrainzLookupClient? lookupClient,
 }) {
   return showMelodicaBottomSheet<void>(
     context: context,
@@ -49,6 +53,7 @@ Future<void> showReviewAndSaveSheet({
         item: item,
         onSave: onSave,
         loadStagingMetadata: loadStagingMetadata,
+        lookupClient: lookupClient,
       );
     },
   );
@@ -61,11 +66,13 @@ class _ReviewAndSaveSheetBody extends StatefulWidget {
     required this.item,
     required this.onSave,
     this.loadStagingMetadata,
+    this.lookupClient,
   });
 
   final DownloadItem item;
   final SaveReviewedMetadataCallback onSave;
   final StagingMetadataLoader? loadStagingMetadata;
+  final MusicBrainzLookupClient? lookupClient;
 
   @override
   State<_ReviewAndSaveSheetBody> createState() =>
@@ -81,6 +88,7 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
   late final TextEditingController _fileNameController;
   late final String _fileExtension;
   Uint8List? _artworkBytes;
+  Uint8List? _lookupArtworkBytes;
   Duration? _duration;
   String? _fileNameError;
   String? _saveError;
@@ -205,6 +213,7 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
       artist: _artistController.text.trim(),
       album: _albumController.text.trim(),
       fileName: finalFileName,
+      artworkBytes: _lookupArtworkBytes,
     );
 
     if (!mounted) {
@@ -406,7 +415,29 @@ class _ReviewAndSaveSheetBodyState extends State<_ReviewAndSaveSheetBody> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     _buildPreviewHeader(colors),
-                    const SizedBox(height: MelodicaSpacing.lg),
+                    const SizedBox(height: MelodicaSpacing.md),
+                    MetadataLookupSection(
+                      titleController: _titleController,
+                      artistController: _artistController,
+                      lookupClient: widget.lookupClient,
+                      enabled: !_isSaving,
+                      onApplyMatch: (MusicBrainzMatch match) {
+                        setState(() {
+                          _titleController.text = match.title;
+                          _artistController.text = match.artist;
+                          if (match.album.isNotEmpty) {
+                            _albumController.text = match.album;
+                          }
+                        });
+                      },
+                      onArtworkFetched: (Uint8List bytes) {
+                        setState(() {
+                          _artworkBytes = bytes;
+                          _lookupArtworkBytes = bytes;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: MelodicaSpacing.md),
                     _buildMetadataFields(),
                   ],
                 ),

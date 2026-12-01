@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/artwork/artwork_cache_service.dart';
 import '../../core/database/playlist_repository.dart';
 import '../../core/database/track_repository.dart';
 import '../../core/models/persistence_failure.dart';
@@ -28,6 +29,7 @@ class LibraryCatalogController extends ChangeNotifier {
     List<Playlist>? playlists,
     TrackRepository? trackRepository,
     PlaylistRepository? playlistRepository,
+    ArtworkCacheService? artworkCacheService,
     DateTime Function()? clock,
   }) : _searchService = trackRepository != null
            ? LibrarySearchService(
@@ -38,6 +40,7 @@ class LibraryCatalogController extends ChangeNotifier {
     _tracks = TrackCatalog(
       tracks: tracks,
       trackRepository: trackRepository,
+      artworkCacheService: artworkCacheService,
       clock: clock,
       onMutated: _handleMutated,
       onFailure: _recordFailure,
@@ -159,6 +162,28 @@ class LibraryCatalogController extends ChangeNotifier {
   /// rolling back on failure. Returns the persisted state or `null` on failure.
   Future<bool?> toggleFavorite(String trackId) =>
       _tracks.toggleFavorite(trackId);
+
+  /// Updates the editable metadata ([title], [artist], [album]) for [trackId],
+  /// persists it to SQLite when wired, and rolls back on failure.
+  ///
+  /// Returns the updated [Track] on success, or `null` if [trackId] was not
+  /// found or persistence failed.
+  Future<Track?> updateTrackMetadata({
+    required String trackId,
+    required String title,
+    required String artist,
+    required String album,
+    Uint8List? artworkBytes,
+    ArtworkCacheService? artworkCacheService,
+  }) =>
+      _tracks.updateTrackMetadata(
+        trackId: trackId,
+        title: title,
+        artist: artist,
+        album: album,
+        artworkBytes: artworkBytes,
+        artworkCacheService: artworkCacheService,
+      );
 
   /// Updates in-memory playback counters and persists to SQLite when wired.
   void recordTrackPlayback(String trackId) {

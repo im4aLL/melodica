@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -15,6 +17,7 @@ import '../../player/mock_playback_controller.dart';
 import '../../playlists/widgets/add_to_playlist_sheet.dart';
 import '../library_controller.dart';
 import 'delete_track_dialog.dart';
+import 'edit_track_info_sheet.dart';
 import 'library_feedback.dart';
 
 /// Opens the track overflow bottom sheet with queue, playlist, favorite, and
@@ -46,6 +49,38 @@ Future<void> showTrackOverflowSheet({
             track: track,
             controller: controller,
             messenger: messenger,
+          );
+        },
+        onEditInfo: (Track latestTrack) {
+          Navigator.of(sheetContext).pop();
+          showEditTrackInfoSheet(
+            context: rootNavigator.context,
+            track: latestTrack,
+            onSave: ({
+              required String title,
+              required String artist,
+              required String album,
+              Uint8List? artworkBytes,
+            }) async {
+              final Track? updated =
+                  await controller.catalog.updateTrackMetadata(
+                trackId: latestTrack.id,
+                title: title,
+                artist: artist,
+                album: album,
+                artworkBytes: artworkBytes,
+              );
+
+              if (updated == null) {
+                return 'Could not save song info. Please try again.';
+              }
+
+              showFloatingLibrarySnackBar(
+                messenger,
+                'Updated "${updated.title}"',
+              );
+              return null;
+            },
           );
         },
         onRequestDelete: () {
@@ -96,6 +131,7 @@ class _TrackOverflowContent extends StatelessWidget {
     required this.controller,
     required this.onShowMessage,
     required this.onOpenPlaylistPicker,
+    required this.onEditInfo,
     required this.onRequestDelete,
   });
 
@@ -103,6 +139,7 @@ class _TrackOverflowContent extends StatelessWidget {
   final MockPlaybackController controller;
   final ValueChanged<String> onShowMessage;
   final VoidCallback onOpenPlaylistPicker;
+  final ValueChanged<Track> onEditInfo;
   final VoidCallback onRequestDelete;
 
   @override
@@ -201,6 +238,11 @@ class _TrackOverflowContent extends StatelessWidget {
                   : 'Removed "${latestTrack.title}" from Favorites',
             );
           },
+        ),
+        _OverflowActionTile(
+          icon: Ionicons.createOutline,
+          label: 'Edit Song Info',
+          onTap: () => onEditInfo(latestTrack),
         ),
         _OverflowActionTile(
           icon: Ionicons.trashOutline,

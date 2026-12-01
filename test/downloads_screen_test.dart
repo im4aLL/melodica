@@ -281,6 +281,59 @@ void main() {
       );
     });
 
+    testWidgets(
+        'multi-line URL submission enqueues all valid links and rejects all-or-nothing on error',
+        (WidgetTester tester) async {
+      final DownloadsController controller = DownloadsController(
+        initialItems: <DownloadItem>[],
+        simulationTickDuration: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(DownloadsTabScreen(controller: controller)),
+      );
+
+      final Finder textFieldFinder = find.descendant(
+        of: find.byType(DownloadUrlInput),
+        matching: find.byType(TextField),
+      );
+
+      // Mixed valid + invalid lines: nothing is enqueued and input is preserved.
+      await tester.enterText(
+        textFieldFinder,
+        'https://a.com/first_track.mp3\nnot_a_valid_url\nhttps://a.com/second_track.flac',
+      );
+      await tester.tap(find.text('Download'));
+      await tester.pumpAndSettle();
+
+      expect(controller.items, isEmpty);
+      expect(find.textContaining('Line 2:'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(textFieldFinder).controller?.text,
+        contains('https://a.com/first_track.mp3'),
+      );
+
+      // Fix the invalid line and submit again: all valid unique URLs enqueue.
+      await tester.enterText(
+        textFieldFinder,
+        'https://a.com/first_track.mp3\n\nhttps://a.com/second_track.flac\nhttps://a.com/first_track.mp3',
+      );
+      await tester.tap(find.text('Download'));
+      await tester.pump();
+
+      expect(controller.items.length, 2);
+      expect(find.text('First Track'), findsOneWidget);
+      expect(find.text('Second Track'), findsOneWidget);
+      expect(tester.widget<TextField>(textFieldFinder).controller?.text, isEmpty);
+
+      // Advance simulation timers so no pending timers remain at teardown.
+      await tester.pump(const Duration(milliseconds: 25));
+      await tester.pump(const Duration(milliseconds: 25));
+      await tester.pump(const Duration(milliseconds: 25));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('simulates mock download -> Ready to Save -> Review & Save -> Saved',
         (WidgetTester tester) async {
       final DownloadsController controller = DownloadsController(

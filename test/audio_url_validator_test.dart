@@ -152,6 +152,21 @@ void main() {
         reason: 'Known non-audio extensions stay rejected either way.',
       );
     });
+
+    test('allows dynamic server endpoints such as .php, .asp, .aspx, and .jsp', () {
+      for (final String url in <String>[
+        'https://music.habibhadi.com/index.php?file=a.mp3&token=123456',
+        'https://cdn.example.org/download.asp?id=42',
+        'https://cdn.example.org/stream.aspx?track=sample.flac',
+        'https://cdn.example.org/audio.jsp?name=mix.ogg',
+      ]) {
+        expect(
+          AudioUrlValidator.validateUrl(url),
+          isNull,
+          reason: url,
+        );
+      }
+    });
   });
 
   group('inspectResponseHeaders status handling', () {
@@ -323,6 +338,43 @@ void main() {
       expect(inspection.suggestedFileName, 'harbor_bells.mp3');
       expect(inspection.extension, '.mp3');
     });
+
+    test(
+      'resolves audio filenames from query parameters on dynamic endpoints',
+      () {
+        final Uri dynamicUri = Uri.parse(
+          'https://music.habibhadi.com/index.php?file=a.mp3&token=123456',
+        );
+
+        final AudioResponseInspection audioMime =
+            AudioUrlValidator.inspectResponseHeaders(
+              effectiveUri: dynamicUri,
+              statusCode: 200,
+              contentType: 'audio/mpeg',
+            );
+        expect(audioMime.isAccepted, isTrue);
+        expect(audioMime.extension, '.mp3');
+        expect(audioMime.suggestedFileName, 'a.mp3');
+
+        final AudioResponseInspection genericMime =
+            AudioUrlValidator.inspectResponseHeaders(
+              effectiveUri: dynamicUri,
+              statusCode: 200,
+              contentType: 'application/octet-stream',
+            );
+        expect(genericMime.isAccepted, isTrue);
+        expect(genericMime.extension, '.mp3');
+        expect(genericMime.suggestedFileName, 'a.mp3');
+
+        final AudioResponseInspection htmlPage =
+            AudioUrlValidator.inspectResponseHeaders(
+              effectiveUri: dynamicUri,
+              statusCode: 200,
+              contentType: 'text/html; charset=utf-8',
+            );
+        expect(htmlPage.isAccepted, isFalse);
+      },
+    );
   });
 
   group('inspectResponseHeaders rejected non-audio responses', () {
@@ -593,6 +645,22 @@ void main() {
         ),
         'take_two.flac',
       );
+      expect(
+        AudioUrlValidator.deriveInitialFileName(
+          Uri.parse(
+            'https://music.habibhadi.com/index.php?file=a.mp3&token=123456',
+          ),
+        ),
+        'a.mp3',
+      );
+      expect(
+        AudioUrlValidator.deriveInitialFileName(
+          Uri.parse(
+            'https://music.habibhadi.com/index.php?file=..%2F..%2Fsub%2Fbad%3Aname.mp3',
+          ),
+        ),
+        'bad_name.mp3',
+      );
     });
 
     test('falls back for extensionless and traversal URLs', () {
@@ -624,6 +692,43 @@ void main() {
         ),
         'placeholder.m4a',
       );
+    });
+
+    test('validateUrlBatch parses multiple lines, skips blanks, and deduplicates',
+        () {
+      final BatchUrlValidationResult result = AudioUrlValidator.validateUrlBatch(
+        '\n  https://a.com/a.mp3  \r\n\nhttps://a.com/b.flac\nhttps://a.com/a.mp3\n',
+        requireAudioExtension: true,
+      );
+
+      expect(result.isValid, isTrue);
+      expect(result.errorMessage, isNull);
+      expect(result.urls, <String>[
+        'https://a.com/a.mp3',
+        'https://a.com/b.flac',
+      ]);
+    });
+
+    test('validateUrlBatch enforces all-or-nothing validation with line numbers',
+        () {
+      final BatchUrlValidationResult emptyResult =
+          AudioUrlValidator.validateUrlBatch('   \n  \r\n  ');
+      expect(emptyResult.isValid, isFalse);
+      expect(emptyResult.errorMessage, isNotNull);
+
+      final BatchUrlValidationResult singleInvalid =
+          AudioUrlValidator.validateUrlBatch('not-a-url');
+      expect(singleInvalid.isValid, isFalse);
+      expect(singleInvalid.errorMessage, isNot(startsWith('Line ')));
+
+      final BatchUrlValidationResult multiInvalid =
+          AudioUrlValidator.validateUrlBatch(
+        'https://a.com/a.mp3\n\nftp://a.com/b.mp3\nhttps://a.com/c.mp3',
+        requireAudioExtension: true,
+      );
+      expect(multiInvalid.isValid, isFalse);
+      expect(multiInvalid.urls, isEmpty);
+      expect(multiInvalid.errorMessage, startsWith('Line 3: '));
     });
   });
 }

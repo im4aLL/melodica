@@ -380,6 +380,7 @@ class DirectAudioDownloadManager {
     required String artist,
     required String album,
     required String fileName,
+    Uint8List? artworkBytes,
   }) async {
     await initialize();
 
@@ -406,6 +407,7 @@ class DirectAudioDownloadManager {
               artist: artist,
               album: album,
               fileName: fileName,
+              artworkBytes: artworkBytes,
             );
 
         if (!saveResult.isSuccess) {

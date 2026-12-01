@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/artwork/artwork_cache_service.dart';
 import '../../core/database/track_repository.dart';
 import '../../core/models/persistence_failure.dart';
 import '../../core/models/track.dart';
@@ -13,6 +14,7 @@ class TrackCatalog {
   TrackCatalog({
     List<Track>? tracks,
     this._trackRepository,
+    this._artworkCacheService,
     DateTime Function()? clock,
     required this._onMutated,
     required this._onFailure,
@@ -26,6 +28,7 @@ class TrackCatalog {
   final Map<String, Track> _tracksById = <String, Track>{};
   final Map<String, Track> _detachedActiveTracks = <String, Track>{};
   final TrackRepository? _trackRepository;
+  final ArtworkCacheService? _artworkCacheService;
   final DateTime Function() _clock;
   final VoidCallback _onMutated;
   final ValueChanged<PersistenceFailure> _onFailure;
@@ -189,6 +192,110 @@ class TrackCatalog {
 
     _onTrackPersisted?.call();
     return updated.isFavorite;
+  }
+
+  /// Updates the editable metadata ([title], [artist], [album]) and optional
+  /// [artworkBytes] for [trackId], marks [Track.hasCustomMetadata] as `true`,
+  /// and persists the change to SQLite when wired.
+  ///
+  /// When [artworkBytes] is non-empty and an [ArtworkCacheService] is
+  /// available, caches the downscaled thumbnail and updates
+  /// [Track.artworkCachePath], [Track.paletteId], and [Track.hasArtwork].
+  /// Rolls back only that track if persistence fails. Returns the updated
+  /// [Track] on success, or `null` if [trackId] was not found or persistence
+  /// failed.
+  Future<Track?> updateTrackMetadata({
+    required String trackId,
+    required String title,
+    required String artist,
+    required String album,
+    Uint8List? artworkBytes,
+    ArtworkCacheService? artworkCacheService,
+  }) async {
+    final int index = _tracks.indexWhere((Track item) => item.id == trackId);
+
+    if (index < 0) {
+      return null;
+    }
+
+    final Track previous = _tracks[index];
+    final String resolvedTitle = title.trim().isEmpty
+        ? previous.title
+        : title.trim();
+    final String resolvedArtist = artist.trim().isEmpty
+        ? 'Unknown Artist'
+        : artist.trim();
+    final String resolvedAlbum = album.trim().isEmpty
+        ? 'Unknown Album'
+        : album.trim();
+
+    CachedArtworkResult? cachedArtwork;
+    final ArtworkCacheService? cacheService =
+        artworkCacheService ?? _artworkCacheService;
+    if (cacheService != null &&
+        artworkBytes != null &&
+        artworkBytes.isNotEmpty) {
+      try {
+        cachedArtwork = await cacheService.cacheArtworkAndExtractPalette(
+          artworkBytes,
+          label: resolvedAlbum,
+        );
+      } catch (_) {
+        cachedArtwork = null;
+      }
+    }
+
+    final Track updated = previous.copyWith(
+      title: resolvedTitle,
+      artist: resolvedArtist,
+      album: resolvedAlbum,
+      artworkCachePath: cachedArtwork?.cachePath,
+      paletteId: cachedArtwork?.palette?.id,
+      hasArtwork: cachedArtwork != null ? true : previous.hasArtwork,
+      hasCustomMetadata: true,
+    );
+
+    _tracks[index] = updated;
+    _tracksById[trackId] = updated;
+    _onMutated();
+
+    final TrackRepository? repository = _trackRepository;
+
+    if (repository == null) {
+      return updated;
+    }
+
+    final bool persisted = await _enqueueWrite(
+      operation: 'update metadata for $trackId',
+      userMessage: 'Could not save song info for "${updated.title}"',
+      action: () => repository.upsertTrack(updated),
+    );
+
+    if (!persisted) {
+      if (!_disposed) {
+        final int currentIndex = _tracks.indexWhere(
+          (Track item) => item.id == trackId,
+        );
+        if (currentIndex >= 0 &&
+            _tracks[currentIndex].title == updated.title &&
+            _tracks[currentIndex].artist == updated.artist &&
+            _tracks[currentIndex].album == updated.album) {
+          final Track reverted = _tracks[currentIndex].copyWith(
+            title: previous.title,
+            artist: previous.artist,
+            album: previous.album,
+            hasCustomMetadata: previous.hasCustomMetadata,
+          );
+          _tracks[currentIndex] = reverted;
+          _tracksById[trackId] = reverted;
+          _onMutated();
+        }
+      }
+      return null;
+    }
+
+    _onTrackPersisted?.call();
+    return updated;
   }
 
   /// Updates in-memory playback counters and persists `last_played_at` /

@@ -93,6 +93,17 @@ class DownloadsController extends ChangeNotifier {
     );
   }
 
+  /// Parses and validates one or more newline-separated direct audio URLs.
+  static BatchUrlValidationResult validateAudioUrlBatch(
+    String rawInput, {
+    bool requireAudioExtension = true,
+  }) {
+    return AudioUrlValidator.validateUrlBatch(
+      rawInput,
+      requireAudioExtension: requireAudioExtension,
+    );
+  }
+
   /// Derives a clean filename with extension from [uri].
   ///
   /// [Uri.pathSegments] already percent-decodes each segment, so no additional
@@ -143,6 +154,27 @@ class DownloadsController extends ChangeNotifier {
     return null;
   }
 
+  /// Parses newline-separated URLs in [rawInput], validates every non-empty
+  /// line (all-or-nothing), and enqueues each unique URL on success.
+  ///
+  /// Returns an inline validation error message if [rawInput] is empty or any
+  /// line is invalid, or `null` when all URLs have been accepted.
+  String? submitUrls(String rawInput) {
+    final BatchUrlValidationResult result = validateAudioUrlBatch(
+      rawInput,
+      requireAudioExtension: _backend.requiresAudioExtensionOnSubmit,
+    );
+
+    if (!result.isValid) {
+      return result.errorMessage;
+    }
+
+    for (final String url in result.urls) {
+      _backend.submitUrl(url);
+    }
+    return null;
+  }
+
   /// Cancels an active download matching [id], transitioning it to
   /// [DownloadStatus.cancelled].
   void cancelDownload(String id) => _backend.cancelDownload(id);
@@ -172,6 +204,7 @@ class DownloadsController extends ChangeNotifier {
     required String artist,
     required String album,
     required String fileName,
+    Uint8List? artworkBytes,
   }) {
     return _backend.saveReviewedMetadata(
       id: id,
@@ -179,6 +212,7 @@ class DownloadsController extends ChangeNotifier {
       artist: artist,
       album: album,
       fileName: fileName,
+      artworkBytes: artworkBytes,
     );
   }
 

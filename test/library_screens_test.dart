@@ -404,6 +404,7 @@ void main() {
       expect(find.text('Add to Queue'), findsOneWidget);
       expect(find.text('Add to Playlist'), findsOneWidget);
       expect(find.text('Unfavorite'), findsOneWidget);
+      expect(find.text('Edit Song Info'), findsOneWidget);
       expect(find.text('Delete from Device'), findsOneWidget);
 
       // Toggle Unfavorite -> verifies controller state flips to false.
@@ -539,6 +540,58 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'track overflow menu opens Edit Song Info, validates title, and saves updated metadata',
+        (WidgetTester tester) async {
+      final MockPlaybackController controller = MockPlaybackController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(MelodicaApp(playbackController: controller));
+
+      await tester.tap(find.text('Songs'));
+      await tester.pumpAndSettle();
+
+      // Open overflow sheet for first track (Canopy Drift).
+      await tester.tap(find.byIcon(Ionicons.ellipsisVertical).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Edit Song Info'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Song Info'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.text('Canopy Drift'),
+        ),
+        findsOneWidget,
+      );
+
+      // Clearing the title and tapping Save shows inline validation.
+      final Finder textFields = find.byType(TextField);
+      await tester.enterText(textFields.at(0), '   ');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Title cannot be empty.'), findsOneWidget);
+
+      // Enter updated metadata and save.
+      await tester.enterText(textFields.at(0), 'Canopy Drift (Remastered)');
+      await tester.enterText(textFields.at(1), 'Hadi Ensemble');
+      await tester.enterText(textFields.at(2), 'Midnight Sessions');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final Track updated = controller.tracks
+          .firstWhere((Track item) => item.id == 'trk_07');
+      expect(updated.title, 'Canopy Drift (Remastered)');
+      expect(updated.artist, 'Hadi Ensemble');
+      expect(updated.album, 'Midnight Sessions');
+      expect(updated.hasCustomMetadata, isTrue);
+
+      expect(find.text('Canopy Drift (Remastered)'), findsAtLeastNWidgets(1));
+      expect(find.text('Updated "Canopy Drift (Remastered)"'), findsOneWidget);
     });
   });
 }

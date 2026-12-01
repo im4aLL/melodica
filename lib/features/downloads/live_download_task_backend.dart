@@ -108,6 +108,7 @@ class LiveDownloadTaskBackend implements DownloadTaskBackend {
     required String artist,
     required String album,
     required String fileName,
+    Uint8List? artworkBytes,
   }) async {
     try {
       return await _downloadManager.saveReviewedMetadata(
@@ -116,6 +117,7 @@ class LiveDownloadTaskBackend implements DownloadTaskBackend {
         artist: artist,
         album: album,
         fileName: fileName,
+        artworkBytes: artworkBytes,
       );
     } on Object catch (error) {
       debugPrint('DownloadsController.saveReviewedMetadata failed: $error');

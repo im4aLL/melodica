@@ -110,6 +110,7 @@ class DownloadSaveCoordinator {
     required String artist,
     required String album,
     required String fileName,
+    Uint8List? artworkBytes,
   }) async {
     final MediaStorageGateway? gateway = mediaStorageGateway;
     if (gateway == null) {
@@ -141,13 +142,16 @@ class DownloadSaveCoordinator {
         ? 'Unknown Album'
         : album.trim();
 
+    final bool hasArtworkUpdate =
+        artworkBytes != null && artworkBytes.isNotEmpty;
     final bool hasCustomMetadata =
+        hasArtworkUpdate ||
         title.trim() != (current.title ?? '').trim() ||
         artist.trim() != (current.artist ?? '').trim() ||
         album.trim() != (current.album ?? '').trim();
 
     final bool needsFallbackMeta =
-        current.artworkBytes == null ||
+        (!hasArtworkUpdate && current.artworkBytes == null) ||
         current.duration == null ||
         current.trackNumber == null ||
         current.discNumber == null;
@@ -161,8 +165,9 @@ class DownloadSaveCoordinator {
         current.trackNumber ?? fallbackMeta?.trackNumber;
     final int? resolvedDiscNumber =
         current.discNumber ?? fallbackMeta?.discNumber;
-    final Uint8List? resolvedArtworkBytes =
-        current.artworkBytes ?? fallbackMeta?.artworkBytes;
+    final Uint8List? resolvedArtworkBytes = hasArtworkUpdate
+        ? artworkBytes
+        : (current.artworkBytes ?? fallbackMeta?.artworkBytes);
     final Duration? resolvedDuration =
         current.duration ?? fallbackMeta?.duration;
 

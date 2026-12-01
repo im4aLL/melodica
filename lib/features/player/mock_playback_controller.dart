@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/artwork/artwork_cache_service.dart';
 import '../../core/database/playback_state_repository.dart';
 import '../../core/database/playlist_repository.dart';
 import '../../core/database/track_repository.dart';
@@ -42,6 +43,7 @@ class MockPlaybackController extends ChangeNotifier {
     TrackRepository? trackRepository,
     PlaylistRepository? playlistRepository,
     PlaybackStateRepository? playbackStateRepository,
+    ArtworkCacheService? artworkCacheService,
     this._audioSessionController,
     Duration positionSaveInterval =
         PlaybackStatePersistenceCoordinator.defaultPositionSaveInterval,
@@ -54,6 +56,7 @@ class MockPlaybackController extends ChangeNotifier {
              playlists: playlists,
              trackRepository: trackRepository,
              playlistRepository: playlistRepository,
+             artworkCacheService: artworkCacheService,
              clock: clock,
            ),
        _state = initialState,
@@ -77,6 +80,7 @@ class MockPlaybackController extends ChangeNotifier {
     LibraryCatalogController? catalog,
     PlaylistRepository? playlistRepository,
     PlaybackStateRepository? playbackStateRepository,
+    ArtworkCacheService? artworkCacheService,
     List<Track> tracks = const <Track>[],
     List<Playlist> playlists = const <Playlist>[],
     Duration positionSaveInterval =
@@ -90,6 +94,7 @@ class MockPlaybackController extends ChangeNotifier {
              playlists: playlists,
              trackRepository: trackRepository,
              playlistRepository: playlistRepository,
+             artworkCacheService: artworkCacheService,
              clock: clock,
            ),
        _state = const PlaybackQueueState(

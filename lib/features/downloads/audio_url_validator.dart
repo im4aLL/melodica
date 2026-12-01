@@ -47,6 +47,27 @@ class AudioResponseInspection {
   final String? mimeType;
 }
 
+/// Result of parsing and validating one or more newline-separated audio URLs.
+@immutable
+class BatchUrlValidationResult {
+  /// Creates a valid [BatchUrlValidationResult] with deduplicated [urls].
+  const BatchUrlValidationResult.valid(this.urls) : errorMessage = null;
+
+  /// Creates an invalid [BatchUrlValidationResult] with an actionable
+  /// [errorMessage].
+  const BatchUrlValidationResult.invalid(this.errorMessage)
+    : urls = const <String>[];
+
+  /// Validated, trimmed, deduplicated URLs in input order.
+  final List<String> urls;
+
+  /// Inline validation error message when any URL is invalid or input is empty.
+  final String? errorMessage;
+
+  /// Whether all non-empty lines were valid audio URLs.
+  bool get isValid => errorMessage == null && urls.isNotEmpty;
+}
+
 /// Validates direct HTTP/HTTPS audio URLs and inspects HTTP response headers
 /// (`Content-Type` and `Content-Disposition`) to reject non-audio endpoints
 /// fail-fast.
@@ -84,10 +105,6 @@ abstract final class AudioUrlValidator {
     '.html',
     '.htm',
     '.xhtml',
-    '.php',
-    '.asp',
-    '.aspx',
-    '.jsp',
     '.js',
     '.mjs',
     '.css',
@@ -162,6 +179,64 @@ abstract final class AudioUrlValidator {
     }
 
     return null;
+  }
+
+  /// Parses newline-separated URLs from [rawInput], ignores blank lines, and
+  /// validates every URL using [validateUrl] with all-or-nothing semantics.
+  ///
+  /// Duplicate URLs within the same batch are deduplicated while preserving
+  /// their original order.
+  static BatchUrlValidationResult validateUrlBatch(
+    String rawInput, {
+    bool requireAudioExtension = false,
+  }) {
+    final List<String> rawLines = rawInput.split(RegExp(r'\r?\n'));
+    final List<({int lineNumber, String url})> entries =
+        <({int lineNumber, String url})>[];
+
+    for (int index = 0; index < rawLines.length; index++) {
+      final String trimmed = rawLines[index].trim();
+      if (trimmed.isNotEmpty) {
+        entries.add((lineNumber: index + 1, url: trimmed));
+      }
+    }
+
+    if (entries.isEmpty) {
+      return BatchUrlValidationResult.invalid(
+        validateUrl('', requireAudioExtension: requireAudioExtension),
+      );
+    }
+
+    if (entries.length == 1) {
+      final String singleUrl = entries.first.url;
+      final String? error = validateUrl(
+        singleUrl,
+        requireAudioExtension: requireAudioExtension,
+      );
+      if (error != null) {
+        return BatchUrlValidationResult.invalid(error);
+      }
+      return BatchUrlValidationResult.valid(<String>[singleUrl]);
+    }
+
+    final Set<String> uniqueUrls = <String>{};
+
+    for (final ({int lineNumber, String url}) entry in entries) {
+      final String? error = validateUrl(
+        entry.url,
+        requireAudioExtension: requireAudioExtension,
+      );
+      if (error != null) {
+        return BatchUrlValidationResult.invalid(
+          'Line ${entry.lineNumber}: $error',
+        );
+      }
+      uniqueUrls.add(entry.url);
+    }
+
+    return BatchUrlValidationResult.valid(
+      List<String>.unmodifiable(uniqueUrls),
+    );
   }
 
   /// Inspects HTTP response [statusCode], [contentType], and
@@ -411,17 +486,39 @@ abstract final class AudioUrlValidator {
     return null;
   }
 
-  /// Extracts the last non-empty path segment from [uri], if any.
+  /// Extracts a candidate filename from [uri]'s path or query parameters.
+  ///
+  /// Prefers the last non-empty path segment when it already carries a
+  /// supported audio extension; otherwise checks query parameter values for a
+  /// filename with a supported audio extension (such as `?file=a.mp3`) before
+  /// falling back to the last non-empty path segment.
   static String? _extractUriFileName(Uri uri) {
     final List<String> segments = uri.pathSegments
         .where((String segment) => segment.trim().isNotEmpty)
         .toList(growable: false);
+    final String? pathName = segments.isEmpty
+        ? null
+        : _stripPathComponents(segments.last);
 
-    if (segments.isEmpty) {
-      return null;
+    if (pathName != null && _supportedExtensionOf(pathName) != null) {
+      return pathName;
     }
 
-    return _stripPathComponents(segments.last);
+    if (uri.hasQuery) {
+      try {
+        for (final String value in uri.queryParameters.values) {
+          final String? queryName = _stripPathComponents(value);
+
+          if (queryName != null && _supportedExtensionOf(queryName) != null) {
+            return queryName;
+          }
+        }
+      } on ArgumentError {
+        // Ignore malformed percent-encoding in query parameters.
+      }
+    }
+
+    return pathName;
   }
 
   /// Resolves a clean suggested filename preserving [extension].

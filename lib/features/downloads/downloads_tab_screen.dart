@@ -160,9 +160,9 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
     }
   }
 
-  /// Validates and submits the entered URL to [_controller].
+  /// Validates and submits the entered URL(s) to [_controller].
   void _handleSubmitUrl() {
-    final String? error = _controller.submitUrl(_urlController.text);
+    final String? error = _controller.submitUrls(_urlController.text);
     if (error != null) {
       setState(() {
         _validationError = error;
@@ -193,6 +193,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
         required String artist,
         required String album,
         required String fileName,
+        Uint8List? artworkBytes,
       }) async {
         final String? error = await _controller.saveReviewedMetadata(
           id: item.id,
@@ -200,6 +201,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
           artist: artist,
           album: album,
           fileName: fileName,
+          artworkBytes: artworkBytes,
         );
 
         if (error != null) {
@@ -296,7 +298,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
           icon: Ionicons.cloudDownloadOutline,
           title: 'No downloads yet',
           message:
-              'Paste a direct audio URL above to download tracks into Music/Melodica/.',
+              'Paste one or more direct audio URLs above to download tracks into Music/Melodica/.',
         ),
       );
     }
