@@ -60,6 +60,23 @@ class FakeMediaStorageGateway implements MediaStorageGateway {
   /// MediaStore IDs passed to [deleteFile] in call order.
   final List<int?> deletedMediaStoreIds = <int?>[];
 
+  /// Files returned by [pickLocalAudioFiles].
+  List<PickedLocalAudioFile> pickedFiles = const <PickedLocalAudioFile>[];
+
+  /// Optional custom handler for [importPickedAudioFiles].
+  Future<LocalAudioImportResult> Function(
+    List<String> sourceUris,
+    bool deleteSourcesAfterImport,
+  )? onImportPickedAudioFiles;
+
+  /// Recorded calls to [importPickedAudioFiles].
+  final List<({List<String> sourceUris, bool deleteSourcesAfterImport})>
+      importCalls =
+      <({List<String> sourceUris, bool deleteSourcesAfterImport})>[];
+
+  /// Number of [pickLocalAudioFiles] invocations.
+  int pickCalls = 0;
+
   @override
   String get watchedDirectoryLabel => 'Music/Melodica/';
 
@@ -154,5 +171,78 @@ class FakeMediaStorageGateway implements MediaStorageGateway {
           (filePath != null && file.filePath == filePath),
     );
     return true;
+  }
+
+  /// Records the pick call and returns [pickedFiles].
+  @override
+  Future<List<PickedLocalAudioFile>> pickLocalAudioFiles() async {
+    pickCalls++;
+    return List<PickedLocalAudioFile>.unmodifiable(pickedFiles);
+  }
+
+  /// Records the import call and delegates to [onImportPickedAudioFiles] or
+  /// adds simulated scanned files to [files].
+  @override
+  Future<LocalAudioImportResult> importPickedAudioFiles({
+    required List<String> sourceUris,
+    required bool deleteSourcesAfterImport,
+  }) async {
+    importCalls.add((
+      sourceUris: List<String>.unmodifiable(sourceUris),
+      deleteSourcesAfterImport: deleteSourcesAfterImport,
+    ));
+
+    if (onImportPickedAudioFiles != null) {
+      return onImportPickedAudioFiles!(sourceUris, deleteSourcesAfterImport);
+    }
+
+    final List<CommittedAudioFile> imported = <CommittedAudioFile>[];
+    int nextId = files.length + 1000;
+
+    for (final String uri in sourceUris) {
+      final PickedLocalAudioFile? match = pickedFiles
+          .cast<PickedLocalAudioFile?>()
+          .firstWhere(
+            (PickedLocalAudioFile? item) => item?.uri == uri,
+            orElse: () => null,
+          );
+      final String name = match?.fileName ?? 'imported_$nextId.mp3';
+      final int size = match?.fileSizeBytes ?? 1024;
+      final DateTime now = DateTime.now();
+      final int id = nextId++;
+      final String contentUri = 'content://media/external/audio/media/$id';
+
+      files.add(
+        ScannedAudioFile(
+          mediaStoreId: id,
+          contentUri: contentUri,
+          fileName: name,
+          fileSizeBytes: size,
+          dateAdded: now,
+          lastModified: now,
+          mimeType: match?.mimeType ?? 'audio/mpeg',
+        ),
+      );
+      imported.add(
+        CommittedAudioFile(
+          resolvedFileName: name,
+          mediaStoreId: id,
+          contentUri: contentUri,
+          fileSizeBytes: size,
+          dateAdded: now,
+        ),
+      );
+    }
+
+    return LocalAudioImportResult(
+      importedCount: imported.length,
+      skippedUnsupportedCount: 0,
+      skippedAlreadyInLibraryCount: 0,
+      failedCount: 0,
+      deletedSourceCount: deleteSourcesAfterImport ? imported.length : 0,
+      failedSourceDeleteCount: 0,
+      insufficientStorage: false,
+      importedFiles: List<CommittedAudioFile>.unmodifiable(imported),
+    );
   }
 }

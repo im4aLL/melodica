@@ -17,6 +17,7 @@ import 'artist_detail_screen.dart';
 import 'library_controller.dart';
 import 'library_models.dart';
 import 'library_sync_service.dart';
+import 'widgets/import_local_audio_sheet.dart';
 import 'widgets/library_browse_cards.dart';
 import 'widgets/library_feedback.dart';
 import 'widgets/library_segment_switcher.dart';
@@ -98,6 +99,77 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
     showFloatingLibrarySnackBar(
       messenger,
       'Scanned Music/Melodica/ - ${result.totalCount} local $trackWord',
+    );
+  }
+
+  /// Launches the local multi-file picker, presents the confirmation bottom
+  /// sheet, copies selected audio into `Music/Melodica/`, and reports the
+  /// import outcome.
+  Future<void> _handleAddFromLocal(
+    LibraryController? libraryController,
+  ) async {
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+
+    if (libraryController == null) {
+      showFloatingLibrarySnackBar(
+        messenger,
+        'Local file import is unavailable in this preview',
+      );
+      return;
+    }
+
+    if (libraryController.isImporting) {
+      return;
+    }
+
+    final List<PickedLocalAudioFile> picked =
+        await libraryController.pickLocalAudioFiles();
+
+    if (!mounted) {
+      return;
+    }
+
+    if (picked.isEmpty) {
+      if (libraryController.lastError != null) {
+        showFloatingLibrarySnackBar(
+          messenger,
+          'Could not open the device file picker',
+        );
+      }
+      return;
+    }
+
+    final ImportLocalAudioConfirmation? confirmation =
+        await showImportLocalAudioSheet(
+      context: context,
+      files: picked,
+    );
+
+    if (!mounted || confirmation == null) {
+      return;
+    }
+
+    final LocalAudioImportResult? result =
+        await libraryController.importPickedAudioFiles(
+      files: picked,
+      deleteSourcesAfterImport: confirmation.deleteSourcesAfterImport,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (result == null) {
+      showFloatingLibrarySnackBar(
+        messenger,
+        'Could not import the selected audio files',
+      );
+      return;
+    }
+
+    showFloatingLibrarySnackBar(
+      messenger,
+      formatLocalAudioImportFeedback(result),
     );
   }
 
@@ -186,15 +258,20 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
           libraryController: libraryController,
         );
 
+        final bool isImporting = libraryController?.isImporting ?? false;
         final String trackWord = tracks.length == 1 ? 'track' : 'tracks';
-        final String subtitle = isInitializing
-            ? 'Checking library...'
-            : switch (effectiveState) {
-                LibraryViewState.populated => '${tracks.length} local $trackWord',
-                LibraryViewState.emptyFolder => 'Music/Melodica/ is empty',
-                LibraryViewState.permissionNeeded => 'Permission required',
-                LibraryViewState.permissionPermanentlyDenied => 'Access denied',
-              };
+        final String subtitle = isImporting
+            ? 'Importing local songs...'
+            : isInitializing
+                ? 'Checking library...'
+                : switch (effectiveState) {
+                    LibraryViewState.populated =>
+                      '${tracks.length} local $trackWord',
+                    LibraryViewState.emptyFolder => 'Music/Melodica/ is empty',
+                    LibraryViewState.permissionNeeded => 'Permission required',
+                    LibraryViewState.permissionPermanentlyDenied =>
+                      'Access denied',
+                  };
 
         return Column(
           children: <Widget>[
@@ -202,6 +279,12 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
               title: 'Library',
               subtitle: subtitle,
               actions: <Widget>[
+                _HeaderIconPill(
+                  icon: Ionicons.add,
+                  semanticLabel: 'Add songs from local',
+                  onTap: () => _handleAddFromLocal(libraryController),
+                ),
+                const SizedBox(width: MelodicaSpacing.xs),
                 _HeaderIconPill(
                   icon: Ionicons.refresh,
                   semanticLabel: 'Rescan Music/Melodica folder',
@@ -241,6 +324,8 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
     return switch (effectiveState) {
       LibraryViewState.emptyFolder => LibraryEmptyFolderView(
           bottomInset: bottomInset,
+          isImporting: libraryController?.isImporting ?? false,
+          onAddFromLocal: () => _handleAddFromLocal(libraryController),
           onDownloadFromUrl: () {
             if (widget.onNavigateToDownloads != null) {
               widget.onNavigateToDownloads!();

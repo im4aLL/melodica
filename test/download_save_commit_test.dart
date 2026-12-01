@@ -167,6 +167,18 @@ class _RecordingMediaStorageGateway implements MediaStorageGateway {
     return true;
   }
 
+  @override
+  Future<List<PickedLocalAudioFile>> pickLocalAudioFiles() async =>
+      const <PickedLocalAudioFile>[];
+
+  @override
+  Future<LocalAudioImportResult> importPickedAudioFiles({
+    required List<String> sourceUris,
+    required bool deleteSourcesAfterImport,
+  }) {
+    throw UnimplementedError();
+  }
+
   /// Mimics MediaStore `track.mp3` -> `track (1).mp3` collision resolution.
   String _resolveCollision(String desiredFileName) {
     return resolveUniqueDownloadFileName(

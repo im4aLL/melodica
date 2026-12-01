@@ -168,6 +168,93 @@ class AndroidMediaStorageGateway implements MediaStorageGateway {
     return deleted ?? false;
   }
 
+  @override
+  Future<List<PickedLocalAudioFile>> pickLocalAudioFiles() async {
+    final List<Object?>? rawItems =
+        await _channel.invokeMethod<List<Object?>>('pickLocalAudioFiles');
+
+    if (rawItems == null || rawItems.isEmpty) {
+      return const <PickedLocalAudioFile>[];
+    }
+
+    final List<PickedLocalAudioFile> results = <PickedLocalAudioFile>[];
+
+    for (final Object? rawItem in rawItems) {
+      if (rawItem is! Map<Object?, Object?>) {
+        continue;
+      }
+
+      final PickedLocalAudioFile? parsed = _parsePickedLocalAudioFile(rawItem);
+
+      if (parsed != null) {
+        results.add(parsed);
+      }
+    }
+
+    return List<PickedLocalAudioFile>.unmodifiable(results);
+  }
+
+  @override
+  Future<LocalAudioImportResult> importPickedAudioFiles({
+    required List<String> sourceUris,
+    required bool deleteSourcesAfterImport,
+  }) async {
+    if (sourceUris.isEmpty) {
+      return const LocalAudioImportResult(
+        importedCount: 0,
+        skippedUnsupportedCount: 0,
+        skippedAlreadyInLibraryCount: 0,
+        failedCount: 0,
+        deletedSourceCount: 0,
+        failedSourceDeleteCount: 0,
+        insufficientStorage: false,
+      );
+    }
+
+    final Map<Object?, Object?>? raw =
+        await _channel.invokeMethod<Map<Object?, Object?>>(
+      'importPickedAudioFiles',
+      <String, Object?>{
+        'sourceUris': sourceUris,
+        'deleteSourcesAfterImport': deleteSourcesAfterImport,
+      },
+    );
+
+    if (raw == null) {
+      throw PlatformException(
+        code: 'IMPORT_FAILED',
+        message: 'Platform returned null for importPickedAudioFiles.',
+      );
+    }
+
+    final List<CommittedAudioFile> importedFiles = <CommittedAudioFile>[];
+    final Object? rawImportedFiles = raw['importedFiles'];
+
+    if (rawImportedFiles is List<Object?>) {
+      for (final Object? entry in rawImportedFiles) {
+        if (entry is! Map<Object?, Object?>) {
+          continue;
+        }
+        final CommittedAudioFile? committed = _parseCommittedAudioFile(entry);
+        if (committed != null) {
+          importedFiles.add(committed);
+        }
+      }
+    }
+
+    return LocalAudioImportResult(
+      importedCount: _asInt(raw['importedCount']) ?? importedFiles.length,
+      skippedUnsupportedCount: _asInt(raw['skippedUnsupportedCount']) ?? 0,
+      skippedAlreadyInLibraryCount:
+          _asInt(raw['skippedAlreadyInLibraryCount']) ?? 0,
+      failedCount: _asInt(raw['failedCount']) ?? 0,
+      deletedSourceCount: _asInt(raw['deletedSourceCount']) ?? 0,
+      failedSourceDeleteCount: _asInt(raw['failedSourceDeleteCount']) ?? 0,
+      insufficientStorage: raw['insufficientStorage'] == true,
+      importedFiles: List<CommittedAudioFile>.unmodifiable(importedFiles),
+    );
+  }
+
   /// Parses a platform permission string into [MediaPermissionStatus].
   static MediaPermissionStatus _parsePermissionStatus(String? rawStatus) {
     return switch (rawStatus) {
@@ -210,6 +297,56 @@ class AndroidMediaStorageGateway implements MediaStorageGateway {
           ? DateTime.fromMillisecondsSinceEpoch(lastModifiedMs)
           : null,
       mimeType: raw['mimeType'] as String?,
+    );
+  }
+
+  /// Converts a raw MethodChannel map into a [PickedLocalAudioFile].
+  static PickedLocalAudioFile? _parsePickedLocalAudioFile(
+    Map<Object?, Object?> raw,
+  ) {
+    final String? uri = (raw['uri'] as String?)?.trim();
+    final String? fileName = (raw['fileName'] as String?)?.trim();
+
+    if (uri == null || uri.isEmpty || fileName == null || fileName.isEmpty) {
+      return null;
+    }
+
+    final bool isSupported = raw['isSupported'] is bool
+        ? raw['isSupported']! as bool
+        : isSupportedAudioFileName(fileName);
+
+    return PickedLocalAudioFile(
+      uri: uri,
+      fileName: fileName,
+      fileSizeBytes: _asInt(raw['fileSizeBytes']) ?? 0,
+      isSupported: isSupported,
+      canDeleteSource: raw['canDeleteSource'] == true,
+      mimeType: raw['mimeType'] as String?,
+    );
+  }
+
+  /// Converts a raw MethodChannel map into a [CommittedAudioFile].
+  static CommittedAudioFile? _parseCommittedAudioFile(
+    Map<Object?, Object?> raw,
+  ) {
+    final String? resolvedFileName =
+        (raw['resolvedFileName'] as String?)?.trim();
+
+    if (resolvedFileName == null || resolvedFileName.isEmpty) {
+      return null;
+    }
+
+    final int? dateAddedMs = _asInt(raw['dateAddedMs']);
+
+    return CommittedAudioFile(
+      resolvedFileName: resolvedFileName,
+      mediaStoreId: _asInt(raw['mediaStoreId']),
+      contentUri: raw['contentUri'] as String?,
+      filePath: raw['filePath'] as String?,
+      fileSizeBytes: _asInt(raw['fileSizeBytes']) ?? 0,
+      dateAdded: dateAddedMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(dateAddedMs)
+          : DateTime.now(),
     );
   }
 

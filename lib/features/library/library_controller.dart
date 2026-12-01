@@ -32,6 +32,7 @@ class LibraryController extends ChangeNotifier {
 
   MediaPermissionStatus _permissionStatus;
   bool _isSyncing = false;
+  bool _isImporting = false;
   bool _hasInitialized = false;
   bool _disposed = false;
   LibrarySyncResult? _lastSyncResult;
@@ -45,6 +46,9 @@ class LibraryController extends ChangeNotifier {
 
   /// Whether a MediaStore scan/sync is currently in progress.
   bool get isSyncing => _isSyncing;
+
+  /// Whether a local audio import is currently copying files.
+  bool get isImporting => _isImporting;
 
   /// Whether [initializeAndSync] has completed at least once.
   bool get hasInitialized => _hasInitialized;
@@ -178,6 +182,61 @@ class LibraryController extends ChangeNotifier {
       return await future;
     } finally {
       _activeSyncFuture = null;
+    }
+  }
+
+  /// Opens the platform's multi-file audio picker and returns metadata for the
+  /// user's selection, or an empty list if cancelled or an import is already
+  /// running.
+  Future<List<PickedLocalAudioFile>> pickLocalAudioFiles() async {
+    if (_isImporting) {
+      return const <PickedLocalAudioFile>[];
+    }
+
+    try {
+      _lastError = null;
+      return await _mediaStorageGateway.pickLocalAudioFiles();
+    } catch (error) {
+      _lastError = error.toString();
+      _safeNotify();
+      return const <PickedLocalAudioFile>[];
+    }
+  }
+
+  /// Copies [files] into `Music/Melodica/`, optionally deleting each original
+  /// after its copy succeeds, and rescans the library so imported tracks appear
+  /// immediately.
+  Future<LocalAudioImportResult?> importPickedAudioFiles({
+    required List<PickedLocalAudioFile> files,
+    required bool deleteSourcesAfterImport,
+  }) async {
+    if (_isImporting || files.isEmpty) {
+      return null;
+    }
+
+    _isImporting = true;
+    _lastError = null;
+    _safeNotify();
+
+    try {
+      final LocalAudioImportResult result =
+          await _mediaStorageGateway.importPickedAudioFiles(
+        sourceUris: files.map((PickedLocalAudioFile file) => file.uri).toList(),
+        deleteSourcesAfterImport: deleteSourcesAfterImport,
+      );
+
+      if (result.importedCount > 0) {
+        await rescanLibrary();
+      }
+
+      return result;
+    } catch (error) {
+      _lastError = error.toString();
+      _safeNotify();
+      return null;
+    } finally {
+      _isImporting = false;
+      _safeNotify();
     }
   }
 

@@ -213,5 +213,89 @@ void main() {
         throwsA(isA<PlatformException>()),
       );
     });
+
+    test('pickLocalAudioFiles parses picked document metadata', () async {
+      mockHandler((MethodCall call) async {
+        return <Object?>[
+          <String, Object?>{
+            'uri': 'content://com.android.externalstorage.documents/document/primary%3ADownload%2Fsong.mp3',
+            'fileName': 'song.mp3',
+            'fileSizeBytes': 4096,
+            'mimeType': 'audio/mpeg',
+            'isSupported': true,
+            'canDeleteSource': true,
+          },
+          <String, Object?>{
+            'uri': 'content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D2',
+            'fileName': 'notes.txt',
+            'fileSizeBytes': 512,
+            'mimeType': 'text/plain',
+            'isSupported': false,
+            'canDeleteSource': false,
+          },
+          <String, Object?>{
+            'uri': '',
+            'fileName': 'ignored.mp3',
+          },
+        ];
+      });
+
+      final List<PickedLocalAudioFile> picked =
+          await gateway.pickLocalAudioFiles();
+
+      expect(recordedCalls.single.method, 'pickLocalAudioFiles');
+      expect(picked.length, 2);
+      expect(picked[0].fileName, 'song.mp3');
+      expect(picked[0].isSupported, isTrue);
+      expect(picked[0].canDeleteSource, isTrue);
+      expect(picked[1].fileName, 'notes.txt');
+      expect(picked[1].isSupported, isFalse);
+      expect(picked[1].canDeleteSource, isFalse);
+    });
+
+    test('importPickedAudioFiles sends delete flag and parses summary',
+        () async {
+      mockHandler((MethodCall call) async {
+        return <String, Object?>{
+          'importedCount': 2,
+          'skippedUnsupportedCount': 1,
+          'skippedAlreadyInLibraryCount': 0,
+          'failedCount': 0,
+          'deletedSourceCount': 1,
+          'failedSourceDeleteCount': 1,
+          'insufficientStorage': false,
+          'importedFiles': <Object?>[
+            <String, Object?>{
+              'resolvedFileName': 'alpha.mp3',
+              'mediaStoreId': 101,
+              'contentUri': 'content://media/external/audio/media/101',
+              'filePath': null,
+              'fileSizeBytes': 2048,
+              'dateAddedMs': 1700000010000,
+            },
+          ],
+        };
+      });
+
+      final LocalAudioImportResult result =
+          await gateway.importPickedAudioFiles(
+        sourceUris: const <String>['content://doc/1', 'content://doc/2'],
+        deleteSourcesAfterImport: true,
+      );
+
+      expect(recordedCalls.single.method, 'importPickedAudioFiles');
+      expect(
+        recordedCalls.single.arguments,
+        <String, Object?>{
+          'sourceUris': <String>['content://doc/1', 'content://doc/2'],
+          'deleteSourcesAfterImport': true,
+        },
+      );
+      expect(result.importedCount, 2);
+      expect(result.skippedUnsupportedCount, 1);
+      expect(result.deletedSourceCount, 1);
+      expect(result.failedSourceDeleteCount, 1);
+      expect(result.importedFiles.single.resolvedFileName, 'alpha.mp3');
+    });
   });
 }

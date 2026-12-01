@@ -9,13 +9,15 @@ import '../../../core/widgets/empty_error_state.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/translucent_surface.dart';
 
-/// Empty `Music/Melodica/` folder state with folder instructions and a
-/// "Download from URL" call-to-action.
+/// Empty `Music/Melodica/` folder state with folder instructions, an
+/// "Add songs from local" importer action, and a "Download from URL" CTA.
 class LibraryEmptyFolderView extends StatelessWidget {
   /// Creates a [LibraryEmptyFolderView].
   const LibraryEmptyFolderView({
     required this.onDownloadFromUrl,
     required this.onRescan,
+    this.onAddFromLocal,
+    this.isImporting = false,
     this.bottomInset = 0,
     super.key,
   });
@@ -25,6 +27,12 @@ class LibraryEmptyFolderView extends StatelessWidget {
 
   /// Callback invoked when "Rescan Folder" is tapped.
   final VoidCallback onRescan;
+
+  /// Optional callback invoked when "Add songs from local" is tapped.
+  final VoidCallback? onAddFromLocal;
+
+  /// Whether a local audio import is currently copying files.
+  final bool isImporting;
 
   /// Bottom scroll padding so content clears the floating mini-player.
   final double bottomInset;
@@ -47,11 +55,39 @@ class LibraryEmptyFolderView extends StatelessWidget {
             icon: Ionicons.discOutline,
             title: 'No Local Tracks',
             message:
-                'Add .mp3, .m4a, .flac, .ogg, .wav, or .opus files to Music/Melodica/ on your device, then tap Rescan.',
-            actionLabel: 'Download from URL',
-            onAction: onDownloadFromUrl,
+                'Import audio files from your device or add .mp3, .m4a, .flac, .ogg, .wav, or .opus files to Music/Melodica/.',
+            actionLabel: onAddFromLocal != null
+                ? (isImporting ? 'Importing...' : 'Add songs from local')
+                : 'Download from URL',
+            onAction: onAddFromLocal != null
+                ? (isImporting ? null : onAddFromLocal)
+                : onDownloadFromUrl,
           ),
-          const SizedBox(height: MelodicaSpacing.xs),
+          if (onAddFromLocal != null) ...<Widget>[
+            PressableScale(
+              semanticLabel: 'Download from URL',
+              onTap: onDownloadFromUrl,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MelodicaSpacing.lg,
+                  vertical: MelodicaSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: MelodicaRadii.pillRadius,
+                  border: Border.all(color: colors.borderHairline),
+                ),
+                child: Text(
+                  'Download from URL',
+                  style: MelodicaTypography.labelMedium.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: MelodicaSpacing.md),
+          ] else
+            const SizedBox(height: MelodicaSpacing.xs),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: MelodicaSpacing.xl,

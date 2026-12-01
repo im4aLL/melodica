@@ -151,6 +151,18 @@ class _FakeMediaStorageGateway implements MediaStorageGateway {
     String? filePath,
   }) async =>
       true;
+
+  @override
+  Future<List<PickedLocalAudioFile>> pickLocalAudioFiles() async =>
+      const <PickedLocalAudioFile>[];
+
+  @override
+  Future<LocalAudioImportResult> importPickedAudioFiles({
+    required List<String> sourceUris,
+    required bool deleteSourcesAfterImport,
+  }) {
+    throw UnimplementedError();
+  }
 }
 
 /// Map-backed [MetadataService] fake keyed by file path or content URI.

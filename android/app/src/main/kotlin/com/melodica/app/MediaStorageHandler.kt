@@ -18,6 +18,7 @@ class MediaStorageHandler(activity: Activity) : MethodChannel.MethodCallHandler 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val permissions = AudioPermissionCoordinator(activity)
     private val repository = MediaStoreRepository(activity, executor, mainHandler)
+    private val localAudioImporter = LocalAudioImporter(activity, repository, executor, mainHandler)
 
     /** Dispatches incoming Flutter `MethodChannel` calls. */
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -28,6 +29,8 @@ class MediaStorageHandler(activity: Activity) : MethodChannel.MethodCallHandler 
             "scanWatchedFolder" -> handleScanWatchedFolder(result)
             "commitStagedFile" -> handleCommitStagedFile(call, result)
             "deleteFile" -> handleDeleteFile(call, result)
+            "pickLocalAudioFiles" -> localAudioImporter.pickLocalAudioFiles(result)
+            "importPickedAudioFiles" -> handleImportPickedAudioFiles(call, result)
             else -> result.notImplemented()
         }
     }
@@ -45,11 +48,14 @@ class MediaStorageHandler(activity: Activity) : MethodChannel.MethodCallHandler 
     }
 
     /**
-     * Forwards activity results (OS delete consent) from [Activity.onActivityResult]
-     * to [MediaStoreRepository].
+     * Forwards activity results (OS delete consent, SAF audio picker, and
+     * batch source-delete consent) from [Activity.onActivityResult].
      */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        return repository.onActivityResult(requestCode, resultCode, data)
+        if (repository.onActivityResult(requestCode, resultCode, data)) {
+            return true
+        }
+        return localAudioImporter.onActivityResult(requestCode, resultCode, data)
     }
 
     /**
@@ -59,6 +65,7 @@ class MediaStorageHandler(activity: Activity) : MethodChannel.MethodCallHandler 
     fun dispose() {
         permissions.dispose()
         repository.dispose()
+        localAudioImporter.dispose()
         executor.shutdown()
     }
 
@@ -91,6 +98,20 @@ class MediaStorageHandler(activity: Activity) : MethodChannel.MethodCallHandler 
         val contentUriString = call.argument<String>("contentUri")
         val filePath = call.argument<String>("filePath")
         repository.deleteFile(mediaStoreId, contentUriString, filePath, result)
+    }
+
+    /** Validates arguments before copying picked local audio files. */
+    private fun handleImportPickedAudioFiles(call: MethodCall, result: MethodChannel.Result) {
+        val rawUris = call.argument<List<*>>("sourceUris")
+        val sourceUris = rawUris?.mapNotNull { it as? String }?.filter { it.isNotBlank() } ?: emptyList()
+        val deleteSourcesAfterImport = call.argument<Boolean>("deleteSourcesAfterImport") ?: false
+
+        if (sourceUris.isEmpty()) {
+            result.error("INVALID_ARGS", "sourceUris must contain at least one URI.", null)
+            return
+        }
+
+        localAudioImporter.importPickedAudioFiles(sourceUris, deleteSourcesAfterImport, result)
     }
 
     companion object {

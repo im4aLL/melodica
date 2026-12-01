@@ -44,4 +44,16 @@ abstract interface class MediaStorageGateway {
     String? contentUri,
     String? filePath,
   });
+
+  /// Opens the platform's multi-file audio picker and returns metadata for the
+  /// selected documents, or an empty list if the user cancelled.
+  Future<List<PickedLocalAudioFile>> pickLocalAudioFiles();
+
+  /// Copies the selected [sourceUris] into the watched music folder using
+  /// collision-safe naming, and optionally deletes each successfully copied
+  /// source file when [deleteSourcesAfterImport] is `true`.
+  Future<LocalAudioImportResult> importPickedAudioFiles({
+    required List<String> sourceUris,
+    required bool deleteSourcesAfterImport,
+  });
 }

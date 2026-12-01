@@ -410,7 +410,7 @@ internal class MediaStoreRepository(
      * Generates a collision-safe display name inside `Music/Melodica/` by
      * appending ` (n)` when [desiredFileName] already exists.
      */
-    private fun resolveCollisionSafeFileName(desiredFileName: String): String {
+    internal fun resolveCollisionSafeFileName(desiredFileName: String): String {
         val existingNames = mutableSetOf<String>()
         val projection = arrayOf(MediaStore.Audio.Media.DISPLAY_NAME)
         val selection = "${MediaStore.Audio.Media.RELATIVE_PATH} = ?"
@@ -452,7 +452,7 @@ internal class MediaStoreRepository(
      * and sanitizes illegal filesystem characters (`:*?"<>|` and control chars)
      * while preserving valid ellipses and extensions.
      */
-    private fun sanitizeFileName(desiredFileName: String): String? {
+    internal fun sanitizeFileName(desiredFileName: String): String? {
         val trimmed = desiredFileName.trim()
         if (trimmed.isEmpty() ||
             trimmed == "." ||
@@ -488,7 +488,7 @@ internal class MediaStoreRepository(
      * cannot inspect the volume so the subsequent write error path still handles
      * actual OS write failures.
      */
-    private fun hasEnoughStorageSpace(requiredBytes: Long): Boolean {
+    internal fun hasEnoughStorageSpace(requiredBytes: Long): Boolean {
         if (requiredBytes <= 0L) {
             return true
         }
@@ -505,7 +505,7 @@ internal class MediaStoreRepository(
      * Walks the exception cause chain for `ErrnoException(ENOSPC)` or common
      * low-storage error messages.
      */
-    private fun isLowStorageError(error: Throwable): Boolean {
+    internal fun isLowStorageError(error: Throwable): Boolean {
         return generateSequence(error) { it.cause }.any { cause ->
             (cause is android.system.ErrnoException &&
                 cause.errno == android.system.OsConstants.ENOSPC) ||
@@ -518,13 +518,13 @@ internal class MediaStoreRepository(
     }
 
     /** Returns `true` when [relativePath] is inside `Music/Melodica/`. */
-    private fun isInWatchedFolder(relativePath: String): Boolean {
+    internal fun isInWatchedFolder(relativePath: String): Boolean {
         val normalized = relativePath.replace('\\', '/').trimStart('/')
         return normalized == WATCHED_RELATIVE_PATH || normalized.startsWith(WATCHED_RELATIVE_PATH)
     }
 
     /** Returns `true` when [fileName] ends with a supported audio extension. */
-    private fun isSupportedExtension(fileName: String): Boolean {
+    internal fun isSupportedExtension(fileName: String): Boolean {
         val dotIndex = fileName.lastIndexOf('.')
         if (dotIndex < 0) {
             return false
