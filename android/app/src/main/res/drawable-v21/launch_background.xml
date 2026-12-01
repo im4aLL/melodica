@@ -6,6 +6,6 @@
     <item
         android:width="192dp"
         android:height="192dp"
-        android:drawable="@drawable/ic_splash_logo"
+        android:drawable="@mipmap/ic_splash_logo"
         android:gravity="center" />
 </layer-list>
