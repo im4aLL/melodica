@@ -1,17 +1,20 @@
-# melodica
+<p align="center"><img src="docs/icon.png" width="96" alt="Melodica icon"></p>
 
-A new Flutter project.
+<h1 align="center">Melodica</h1>
 
-## Getting Started
+Local-first atmospheric music player for Android. Plays music from `Music/Melodica/` on the device, with direct-URL downloads, playlists, and Bluetooth/Android Auto support. No backend, no accounts. See [product.md](product.md) for the full spec.
 
-This project is a starting point for a Flutter application.
+## Run
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+flutter pub get
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Build APK
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+./build_apk.sh
+```
+
+Builds a release APK and saves it as `releases/melodica-<version>.apk`. Set the version in `pubspec.yaml`. For release signing, copy `android/key.properties.example` to `android/key.properties` and fill it in.
