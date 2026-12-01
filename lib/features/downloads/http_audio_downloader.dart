@@ -203,6 +203,19 @@ class HttpAudioDownloader implements AudioDownloader {
         );
       }
 
+      final bool isCompressedResponse =
+          response.headers.value(HttpHeaders.contentEncodingHeader) != null;
+
+      if (totalBytes != null &&
+          totalBytes > 0 &&
+          !isCompressedResponse &&
+          bytesReceived < totalBytes) {
+        await _stagingStore.deleteStagingFile(stagingPath);
+        return const HttpAudioDownloadResult.failed(
+          'Download was interrupted before completing. Check your connection and try again.',
+        );
+      }
+
       return HttpAudioDownloadResult.completed(
         stagingPath: stagingPath,
         suggestedFileName: resolvedFileName,
@@ -291,6 +304,15 @@ class HttpAudioDownloader implements AudioDownloader {
     void handleCancel() {
       unawaited(finishWithCancel());
     }
+
+    unawaited(
+      sink.done.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          unawaited(finishWithError(error, stackTrace));
+        },
+      ),
+    );
 
     cancelToken.addListener(handleCancel);
 
@@ -467,6 +489,10 @@ class HttpAudioDownloader implements AudioDownloader {
     }
 
     if (error is FileSystemException) {
+      if (_isLowStorageException(error)) {
+        return 'Not enough storage space to download this audio file. Free up space and try again.';
+      }
+
       return 'Could not write audio file to storage. Check available space and try again.';
     }
 
@@ -475,5 +501,21 @@ class HttpAudioDownloader implements AudioDownloader {
     }
 
     return 'Download failed unexpectedly. Tap Retry to try again.';
+  }
+
+  /// Returns `true` when [error] indicates an out-of-space (`ENOSPC`) condition.
+  static bool _isLowStorageException(FileSystemException error) {
+    final int? errorCode = error.osError?.errorCode;
+
+    if (errorCode == 28) {
+      return true;
+    }
+
+    final String combined =
+        '${error.message} ${error.osError?.message ?? ''}'.toLowerCase();
+    return combined.contains('no space') ||
+        combined.contains('enospc') ||
+        combined.contains('not enough space') ||
+        combined.contains('disk full');
   }
 }

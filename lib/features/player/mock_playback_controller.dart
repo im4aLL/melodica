@@ -234,6 +234,29 @@ class MockPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pauses playback if currently playing without toggling back to play.
+  void pausePlayback() {
+    if (!_state.isPlaying) {
+      return;
+    }
+
+    if (_engineBridge != null) {
+      _engineBridge!.pausePlayback(currentState: _state);
+      return;
+    }
+
+    _state = PlaybackQueueState(
+      currentTrackId: _state.currentTrackId,
+      queueTrackIds: _state.queueTrackIds,
+      position: _state.position,
+      isPlaying: false,
+      isShuffleEnabled: _state.isShuffleEnabled,
+      repeatMode: _state.repeatMode,
+    );
+    _persistenceCoordinator?.onStateChanged(_state);
+    notifyListeners();
+  }
+
   /// Stops playback, clears the active track and queue, and hides the
   /// mini-player.
   void stopPlayback() {

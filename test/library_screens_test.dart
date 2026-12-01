@@ -455,53 +455,40 @@ void main() {
     });
 
     testWidgets(
-        'dev state preview switches between empty folder, downloads CTA, and permission screens',
+        'empty library state navigates to Downloads tab and Settings omits Phase 1 previews',
         (WidgetTester tester) async {
-      await tester.pumpWidget(const MelodicaApp());
+      final MockPlaybackController emptyController = MockPlaybackController(
+        tracks: const <Track>[],
+        initialState: const PlaybackQueueState(
+          currentTrackId: null,
+          queueTrackIds: <String>[],
+          position: Duration.zero,
+          isPlaying: false,
+          isShuffleEnabled: false,
+          repeatMode: PlaybackRepeatMode.off,
+        ),
+      );
+      addTearDown(emptyController.dispose);
 
-      Future<void> openPreviewState(String label) async {
-        await tester.tap(find.byIcon(Ionicons.settingsOutline));
-        await tester.pumpAndSettle();
-        final Finder chip = find.text(label);
-        await tester.scrollUntilVisible(
-          chip,
-          240,
-          scrollable: find.descendant(
-            of: find.byKey(const PageStorageKey<String>('settings_screen_scroll')),
-            matching: find.byType(Scrollable),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(chip);
-        await tester.pumpAndSettle();
-      }
+      await tester.pumpWidget(MelodicaApp(playbackController: emptyController));
+      await tester.pumpAndSettle();
 
-      // Preview Empty Folder state.
-      await openPreviewState('Empty Folder');
       expect(find.text('No Local Tracks'), findsOneWidget);
       expect(find.text('Download from URL'), findsOneWidget);
       expect(find.text('Internal Storage / Music / Melodica'), findsOneWidget);
 
-      // Switch to Permission Needed via settings.
-      await openPreviewState('Permission');
-      expect(find.text('Audio Access Needed'), findsOneWidget);
-      expect(find.text('Grant Audio Access'), findsOneWidget);
-
-      // Switch to Permanently Denied via settings.
-      await openPreviewState('Denied');
-      expect(find.text('Permission Permanently Denied'), findsOneWidget);
-      expect(find.text('Open App Settings'), findsOneWidget);
-
-      // Reset back to populated state.
-      await tester.tap(find.text('Reset'));
+      await tester.tap(find.byIcon(Ionicons.settingsOutline));
       await tester.pumpAndSettle();
-      expect(find.text('10 local tracks'), findsOneWidget);
 
-      // Switch back to Empty Folder and tap "Download from URL" -> navigates to Downloads tab.
-      await openPreviewState('Empty Folder');
+      expect(find.text('PHASE 1 PREVIEW'), findsNothing);
+      expect(find.text('Library State Preview'), findsNothing);
+
+      await tester.tap(find.byIcon(Ionicons.arrowBack));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Download from URL'));
       await tester.pumpAndSettle();
-      expect(find.text('Aurora Station'), findsOneWidget);
+      expect(find.text('Downloads'), findsWidgets);
     });
 
     testWidgets(

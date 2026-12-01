@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
+import android.os.StatFs
 import android.provider.MediaStore
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -70,6 +71,17 @@ internal class MediaStoreRepository(
                 if (!sourceFile.exists()) {
                     mainHandler.post {
                         result.error("SOURCE_MISSING", "Staged file does not exist.", null)
+                    }
+                    return@execute
+                }
+
+                if (!hasEnoughStorageSpace(sourceFile.length())) {
+                    mainHandler.post {
+                        result.error(
+                            "INSUFFICIENT_STORAGE",
+                            "Not enough storage space to save this file to Music/Melodica/.",
+                            null,
+                        )
                     }
                     return@execute
                 }
@@ -468,6 +480,25 @@ internal class MediaStoreRepository(
             return null
         }
         return "$sanitizedBase$sanitizedExt"
+    }
+
+    /**
+     * Checks whether external storage has at least [requiredBytes] available
+     * before inserting a MediaStore row, falling back to `true` when `StatFs`
+     * cannot inspect the volume so the subsequent write error path still handles
+     * actual OS write failures.
+     */
+    private fun hasEnoughStorageSpace(requiredBytes: Long): Boolean {
+        if (requiredBytes <= 0L) {
+            return true
+        }
+        return try {
+            val externalDir = Environment.getExternalStorageDirectory()
+            val stats = StatFs(externalDir.path)
+            stats.availableBytes >= requiredBytes
+        } catch (_: Exception) {
+            true
+        }
     }
 
     /**

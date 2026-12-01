@@ -72,6 +72,15 @@ class PlaybackEngineBridge {
     );
   }
 
+  /// Pauses playback when the engine is currently playing.
+  void pausePlayback({required PlaybackQueueState currentState}) {
+    if (!currentState.isPlaying) {
+      return;
+    }
+
+    _guard(session.pause, trackId: currentState.currentTrackId ?? '');
+  }
+
   /// Stops playback and clears the active engine queue.
   void stopPlayback() {
     _lastRecordedTrackId = null;

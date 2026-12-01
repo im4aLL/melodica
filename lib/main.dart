@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app/melodica_app.dart';
 import 'core/artwork/artwork_cache_service.dart';
+import 'core/database/app_settings_repository.dart';
 import 'core/database/download_repository.dart';
 import 'core/database/melodica_database.dart';
 import 'core/database/playback_state_repository.dart';
@@ -30,6 +31,17 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   final MelodicaDatabase database = MelodicaDatabase();
+  final AppSettingsRepository settingsRepository = AppSettingsRepository(
+    database,
+  );
+  ThemeMode initialThemeMode = ThemeMode.dark;
+
+  try {
+    initialThemeMode = await settingsRepository.loadThemeMode();
+  } catch (error) {
+    debugPrint('Failed to hydrate persisted theme mode: $error');
+  }
+
   final TrackRepository trackRepository = TrackRepository(database);
   final PlaylistRepository playlistRepository = PlaylistRepository(database);
   final PlaybackStateRepository playbackStateRepository =
@@ -94,6 +106,8 @@ Future<void> main() async {
       playbackController: playbackController,
       libraryController: libraryController,
       downloadsController: downloadsController,
+      settingsRepository: settingsRepository,
+      initialThemeMode: initialThemeMode,
     ),
   );
 }

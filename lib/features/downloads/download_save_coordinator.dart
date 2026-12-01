@@ -356,6 +356,22 @@ class DownloadSaveCoordinator {
         return error.message!.trim();
       }
     }
+
+    if (error is FileSystemException) {
+      final int? errorCode = error.osError?.errorCode;
+      final String combined =
+          '${error.message} ${error.osError?.message ?? ''}'.toLowerCase();
+
+      if (errorCode == 28 ||
+          combined.contains('no space') ||
+          combined.contains('enospc') ||
+          combined.contains('not enough space')) {
+        return 'Not enough storage space to save this file to Music/Melodica/.';
+      }
+
+      return 'Could not read or write audio file in storage. Your downloaded file is still staged safely.';
+    }
+
     return 'Could not save file to Music/Melodica/. Your downloaded file is still staged safely.';
   }
 }

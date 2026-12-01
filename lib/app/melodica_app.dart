@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../core/database/app_settings_repository.dart';
 import '../features/downloads/downloads_controller.dart';
 import '../features/library/library_controller.dart';
 import '../features/player/mock_playback_controller.dart';
@@ -10,8 +13,8 @@ import 'theme/melodica_theme.dart';
 class MelodicaApp extends StatefulWidget {
   /// Creates the root [MelodicaApp].
   ///
-  /// Optional [playbackController], [libraryController], and
-  /// [downloadsController] can be injected for real platform/database wiring
+  /// Optional [playbackController], [libraryController], [downloadsController],
+  /// and [settingsRepository] can be injected for real platform/database wiring
   /// or testing; otherwise [MelodicaApp] creates and owns a
   /// [MockPlaybackController].
   /// [initialThemeMode] defaults to [ThemeMode.dark].
@@ -19,6 +22,7 @@ class MelodicaApp extends StatefulWidget {
     this.playbackController,
     this.libraryController,
     this.downloadsController,
+    this.settingsRepository,
     this.initialThemeMode = ThemeMode.dark,
     super.key,
   });
@@ -32,6 +36,9 @@ class MelodicaApp extends StatefulWidget {
 
   /// Optional live downloads controller backed by SQLite and HTTP staging.
   final DownloadsController? downloadsController;
+
+  /// Optional settings repository persisting theme preferences across restarts.
+  final AppSettingsRepository? settingsRepository;
 
   /// Initial theme mode before the user selects a different appearance.
   final ThemeMode initialThemeMode;
@@ -79,7 +86,8 @@ class _MelodicaAppState extends State<MelodicaApp> {
     super.dispose();
   }
 
-  /// Updates the active [ThemeMode] immediately across the entire app.
+  /// Updates the active [ThemeMode] immediately across the entire app and
+  /// persists the selection when [MelodicaApp.settingsRepository] is wired.
   void _setThemeMode(ThemeMode mode) {
     if (_themeMode == mode) {
       return;
@@ -88,6 +96,25 @@ class _MelodicaAppState extends State<MelodicaApp> {
     setState(() {
       _themeMode = mode;
     });
+
+    final AppSettingsRepository? settingsRepository = widget.settingsRepository;
+
+    if (settingsRepository != null) {
+      unawaited(_persistThemeMode(settingsRepository, mode));
+    }
+  }
+
+  /// Persists [mode] to [repository] without allowing storage errors to crash
+  /// the UI.
+  Future<void> _persistThemeMode(
+    AppSettingsRepository repository,
+    ThemeMode mode,
+  ) async {
+    try {
+      await repository.saveThemeMode(mode);
+    } catch (error) {
+      debugPrint('Failed to persist theme mode ($mode): $error');
+    }
   }
 
   @override

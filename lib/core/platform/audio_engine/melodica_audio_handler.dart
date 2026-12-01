@@ -221,8 +221,22 @@ class MelodicaAudioHandler extends BaseAudioHandler
           message: 'Failed to load "${activeTrack.title}": $error',
         ),
       );
-      _broadcastPlaybackState();
-      return;
+
+      if (!autoPlay) {
+        _broadcastPlaybackState();
+        return;
+      }
+
+      final bool recovered = await _recoverFromInitialLoadFailure(
+        sources: sources,
+        failedIndex: targetIndex,
+        preserveShuffleOrder: preserveShuffleOrder,
+      );
+
+      if (!recovered) {
+        await stop();
+        return;
+      }
     }
 
     _syncQueueMetadata();
@@ -264,7 +278,11 @@ class MelodicaAudioHandler extends BaseAudioHandler
       return;
     }
 
-    await _player.play();
+    try {
+      await _player.play();
+    } catch (error, stackTrace) {
+      _handlePlayerStreamError(error, stackTrace, resumeOnAdvance: true);
+    }
   }
 
   @override
@@ -594,7 +612,9 @@ class MelodicaAudioHandler extends BaseAudioHandler
         }
 
         _broadcastPlaybackState();
-      }, onError: _handlePlayerStreamError),
+      }, onError: (Object error, StackTrace stackTrace) {
+        _handlePlayerStreamError(error, stackTrace);
+      }),
     );
     _subscriptions.add(
       _player.currentIndexStream.listen(_handleCurrentIndexChanged),
@@ -619,7 +639,11 @@ class MelodicaAudioHandler extends BaseAudioHandler
     final bool granted = await _focusManager.activate();
 
     if (granted) {
-      await _player.play();
+      try {
+        await _player.play();
+      } catch (error, stackTrace) {
+        _handlePlayerStreamError(error, stackTrace, resumeOnAdvance: true);
+      }
     }
   }
 
@@ -633,14 +657,67 @@ class MelodicaAudioHandler extends BaseAudioHandler
     _broadcastPlaybackState();
   }
 
+  /// Attempts to load subsequent tracks after [failedIndex] fails during
+  /// [loadTracks] with `autoPlay: true`, returning `true` if a playable track
+  /// was loaded or `false` if every remaining candidate failed.
+  Future<bool> _recoverFromInitialLoadFailure({
+    required List<AudioSource> sources,
+    required int failedIndex,
+    required bool preserveShuffleOrder,
+  }) async {
+    if (_tracks.length <= 1) {
+      return false;
+    }
+
+    final List<int> order = _effectiveOrder();
+    final int startPos = order.indexOf(failedIndex);
+    final List<int> candidates = <int>[
+      if (startPos >= 0) ...order.sublist(startPos + 1),
+      if (startPos > 0 && _player.loopMode == LoopMode.all)
+        ...order.sublist(0, startPos),
+    ];
+
+    for (final int candidateIndex in candidates) {
+      final Track candidate = _tracks[candidateIndex];
+      mediaItem.add(_sourceResolver.buildMediaItem(candidate));
+
+      try {
+        await _player.setAudioSources(
+          sources,
+          initialIndex: candidateIndex,
+          initialPosition: Duration.zero,
+          preload: true,
+          shuffleOrder: preserveShuffleOrder
+              ? PreservedInitialShuffleOrder()
+              : null,
+        );
+        return true;
+      } catch (error) {
+        onPlaybackFailure?.call(
+          AudioPlaybackFailure(
+            trackId: candidate.id,
+            message: 'Failed to load "${candidate.title}": $error',
+          ),
+        );
+      }
+    }
+
+    return false;
+  }
+
   /// Reports non-fatal player decode errors and skips to the next distinct
   /// playable track without looping across failed indices.
-  void _handlePlayerStreamError(Object error, StackTrace stackTrace) {
+  void _handlePlayerStreamError(
+    Object error,
+    StackTrace stackTrace, {
+    bool resumeOnAdvance = false,
+  }) {
     final int failedIndex = currentQueueIndex;
     final String trackId = failedIndex >= 0 ? _tracks[failedIndex].id : '';
     final String title = failedIndex >= 0
         ? _tracks[failedIndex].title
         : 'track';
+    final bool shouldResume = resumeOnAdvance || _player.playing;
 
     _consecutiveDecodeFailures++;
 
@@ -681,7 +758,31 @@ class MelodicaAudioHandler extends BaseAudioHandler
     }
 
     if (nextIndex != null && nextIndex != failedIndex) {
-      unawaited(_player.seek(Duration.zero, index: nextIndex));
+      unawaited(
+        _advanceAfterDecodeError(nextIndex, shouldResume: shouldResume),
+      );
+    }
+  }
+
+  /// Safely seeks to [nextIndex] after a decode error and resumes playback
+  /// when [shouldResume] is `true`, cascading recovery if the target track
+  /// also fails to seek or decode.
+  Future<void> _advanceAfterDecodeError(
+    int nextIndex, {
+    required bool shouldResume,
+  }) async {
+    try {
+      await _player.seek(Duration.zero, index: nextIndex);
+
+      if (shouldResume && !_player.playing) {
+        await _player.play();
+      }
+    } catch (error, stackTrace) {
+      _handlePlayerStreamError(
+        error,
+        stackTrace,
+        resumeOnAdvance: shouldResume,
+      );
     }
   }
 

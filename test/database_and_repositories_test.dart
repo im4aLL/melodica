@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:melodica/core/database/app_settings_repository.dart';
 import 'package:melodica/core/database/database_migration.dart';
 import 'package:melodica/core/database/download_repository.dart';
 import 'package:melodica/core/database/melodica_database.dart';
@@ -117,7 +119,8 @@ void main() {
         expect(identical(concurrentHandles[1], db), isTrue);
 
         expect(database.isOpen, isTrue);
-        expect(database.schemaVersion, 1);
+        expect(database.schemaVersion, MelodicaSchema.currentVersion);
+        expect(database.schemaVersion, 2);
 
         final List<Map<String, Object?>> fkPragma = await db.rawQuery(
           'PRAGMA foreign_keys',
@@ -206,6 +209,15 @@ void main() {
             'error_message',
             'created_at',
           ]),
+        );
+
+        final Set<String> settingsColumns = await _readTableColumns(
+          db,
+          MelodicaSchema.appSettingsTable,
+        );
+        expect(
+          settingsColumns,
+          containsAll(<String>['key', 'value', 'updated_at']),
         );
 
         final List<Map<String, Object?>> indexRows = await db.rawQuery(
@@ -325,21 +337,31 @@ void main() {
         final MelodicaDatabase v1Db = MelodicaDatabase(
           databaseFactory: databaseFactoryFfi,
           databasePath: dbPath,
-          migrations: MelodicaSchema.migrations,
+          migrations: <DatabaseMigration>[MelodicaSchema.migrations.first],
         );
         await TrackRepository(
           v1Db,
         ).upsertTrack(_buildTrack(id: 'trk_v1', title: 'Kept Across Upgrade'));
         await v1Db.close();
 
-        int v2RunCount = 0;
-        final List<DatabaseMigration> v2Migrations = <DatabaseMigration>[
+        final MelodicaDatabase v2Db = MelodicaDatabase(
+          databaseFactory: databaseFactoryFfi,
+          databasePath: dbPath,
+          migrations: MelodicaSchema.migrations,
+        );
+        final AppSettingsRepository v2Settings = AppSettingsRepository(v2Db);
+        expect(await v2Settings.loadThemeMode(), ThemeMode.dark);
+        await v2Settings.saveThemeMode(ThemeMode.light);
+        await v2Db.close();
+
+        int v3RunCount = 0;
+        final List<DatabaseMigration> v3Migrations = <DatabaseMigration>[
           ...MelodicaSchema.migrations,
           DatabaseMigration(
-            version: 2,
+            version: 3,
             description: 'Add app_kv_store table for future schema evolution',
             migrate: (DatabaseExecutor executor) async {
-              v2RunCount += 1;
+              v3RunCount += 1;
               await executor.execute(
                 'CREATE TABLE app_kv_store (key TEXT PRIMARY KEY, value TEXT)',
               );
@@ -350,17 +372,17 @@ void main() {
         final MelodicaDatabase upgradedDb = MelodicaDatabase(
           databaseFactory: databaseFactoryFfi,
           databasePath: dbPath,
-          migrations: v2Migrations,
+          migrations: v3Migrations,
         );
         addTearDown(upgradedDb.close);
 
         final Database raw = await upgradedDb.open();
-        expect(v2RunCount, 1);
+        expect(v3RunCount, 1);
 
         final List<Map<String, Object?>> versionRow = await raw.rawQuery(
           'PRAGMA user_version',
         );
-        expect(versionRow.single['user_version'], 2);
+        expect(versionRow.single['user_version'], 3);
 
         final Set<String> kvColumns = await _readTableColumns(
           raw,
@@ -372,6 +394,10 @@ void main() {
           upgradedDb,
         ).getTrackById('trk_v1');
         expect(preserved?.title, 'Kept Across Upgrade');
+        expect(
+          await AppSettingsRepository(upgradedDb).loadThemeMode(),
+          ThemeMode.light,
+        );
       },
     );
   });

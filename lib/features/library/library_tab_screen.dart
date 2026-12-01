@@ -3,7 +3,6 @@ import 'package:ionicons/ionicons.dart';
 
 import '../../app/shell/melodica_shell_scope.dart';
 import '../../app/theme/melodica_colors.dart';
-import '../../app/theme/melodica_radii.dart';
 import '../../app/theme/melodica_spacing.dart';
 import '../../app/theme/melodica_typography.dart';
 import '../../core/models/track.dart';
@@ -27,7 +26,7 @@ import 'widgets/track_list_tile.dart';
 import 'widgets/track_overflow_sheet.dart';
 
 /// Main Library tab screen with Artists, Albums, and Songs browsing,
-/// quick-access strip, live song sorting, and Phase 1 state previews.
+/// quick-access strip, and live song sorting.
 class LibraryTabScreen extends StatefulWidget {
   /// Creates a [LibraryTabScreen].
   const LibraryTabScreen({
@@ -37,7 +36,7 @@ class LibraryTabScreen extends StatefulWidget {
     super.key,
   });
 
-  /// Playback controller driving track playback, favorites, and mock library.
+  /// Playback controller driving track playback, favorites, and library catalog.
   final MockPlaybackController controller;
 
   /// Optional library controller managing permissions and MediaStore sync.
@@ -50,16 +49,15 @@ class LibraryTabScreen extends StatefulWidget {
   State<LibraryTabScreen> createState() => _LibraryTabScreenState();
 }
 
-/// Manages segment selection, quick-access filter, sort order, and Phase 1
-/// preview state for [LibraryTabScreen].
+/// Manages segment selection, quick-access filter, and sort order for
+/// [LibraryTabScreen].
 class _LibraryTabScreenState extends State<LibraryTabScreen> {
   LibrarySegment _activeSegment = LibrarySegment.artists;
   QuickAccessFilter _quickAccessFilter = QuickAccessFilter.recentlyAdded;
   SongSortOrder _sortOrder = SongSortOrder.titleAsc;
-  LibraryViewState _viewState = LibraryViewState.populated;
 
-  /// Triggers a real MediaStore rescan when [libraryController] is wired, or
-  /// displays mock rescan feedback in Phase 1 standalone mode.
+  /// Triggers a MediaStore rescan when [libraryController] is wired, or
+  /// displays rescan feedback in standalone test harnesses.
   Future<void> _handleRescan(
     int trackCount,
     LibraryController? libraryController,
@@ -103,16 +101,12 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
     );
   }
 
-  /// Resolves the active [LibraryViewState] from preview overrides,
-  /// [libraryController] permission state, and current track count.
+  /// Resolves the active [LibraryViewState] from [libraryController] permission
+  /// state and current track count.
   LibraryViewState _resolveEffectiveState({
     required List<Track> tracks,
     required LibraryController? libraryController,
   }) {
-    if (_viewState != LibraryViewState.populated) {
-      return _viewState;
-    }
-
     if (libraryController != null) {
       if (!libraryController.hasInitialized) {
         return tracks.isEmpty
@@ -165,12 +159,7 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
       MaterialPageRoute<void>(
         builder: (BuildContext routeContext) => SettingsScreen(
           controller: widget.controller,
-          currentLibraryViewState: _viewState,
-          onSelectLibraryViewState: (LibraryViewState next) {
-            setState(() {
-              _viewState = next;
-            });
-          },
+          libraryController: widget.libraryController,
         ),
       ),
     );
@@ -189,8 +178,7 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
       listenable: listenable,
       builder: (BuildContext context, Widget? child) {
         final List<Track> tracks = widget.controller.tracks;
-        final bool isInitializing = _viewState == LibraryViewState.populated &&
-            libraryController != null &&
+        final bool isInitializing = libraryController != null &&
             !libraryController.hasInitialized &&
             tracks.isEmpty;
         final LibraryViewState effectiveState = _resolveEffectiveState(
@@ -227,23 +215,6 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
                 ),
               ],
             ),
-            if (_viewState != LibraryViewState.populated)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  MelodicaSpacing.screenHorizontal,
-                  0,
-                  MelodicaSpacing.screenHorizontal,
-                  MelodicaSpacing.sm,
-                ),
-                child: _PreviewStateBanner(
-                  viewState: _viewState,
-                  onReset: () {
-                    setState(() {
-                      _viewState = LibraryViewState.populated;
-                    });
-                  },
-                ),
-              ),
             Expanded(
               child: isInitializing
                   ? const SizedBox.shrink()
@@ -280,24 +251,13 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
               );
             }
           },
-          onRescan: () {
-            setState(() {
-              _viewState = LibraryViewState.populated;
-            });
-            _handleRescan(tracks.length, libraryController);
-          },
+          onRescan: () => _handleRescan(tracks.length, libraryController),
         ),
       LibraryViewState.permissionNeeded => LibraryPermissionView(
           isPermanentlyDenied: false,
           bottomInset: bottomInset,
           onPrimaryAction: () {
-            if (libraryController != null) {
-              libraryController.requestPermission();
-            } else {
-              setState(() {
-                _viewState = LibraryViewState.populated;
-              });
-            }
+            libraryController?.requestPermission();
           },
         ),
       LibraryViewState.permissionPermanentlyDenied => LibraryPermissionView(
@@ -309,7 +269,7 @@ class _LibraryTabScreenState extends State<LibraryTabScreen> {
             } else {
               showFloatingLibrarySnackBar(
                 ScaffoldMessenger.maybeOf(context),
-                'Android App Settings shortcut (mocked in Phase 1)',
+                'Open Android App Settings to enable audio access',
               );
             }
           },
@@ -572,63 +532,6 @@ class _HeaderIconPill extends StatelessWidget {
           size: 22,
           color: colors.textPrimary,
         ),
-      ),
-    );
-  }
-}
-
-/// Inline banner shown when a Phase 1 dev preview state is active.
-class _PreviewStateBanner extends StatelessWidget {
-  /// Creates a [_PreviewStateBanner].
-  const _PreviewStateBanner({
-    required this.viewState,
-    required this.onReset,
-  });
-
-  final LibraryViewState viewState;
-  final VoidCallback onReset;
-
-  @override
-  Widget build(BuildContext context) {
-    final MelodicaColors colors = context.melodicaColors;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: MelodicaSpacing.md,
-        vertical: MelodicaSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: MelodicaRadii.card,
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            Ionicons.eyeOutline,
-            size: 16,
-            color: colors.textSecondary,
-          ),
-          const SizedBox(width: MelodicaSpacing.xs),
-          Expanded(
-            child: Text(
-              'Dev preview: ${viewState.label}',
-              style: MelodicaTypography.labelMedium.copyWith(
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
-          PressableScale(
-            semanticLabel: 'Reset preview state',
-            onTap: onReset,
-            child: Text(
-              'Reset',
-              style: MelodicaTypography.labelMedium.copyWith(
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

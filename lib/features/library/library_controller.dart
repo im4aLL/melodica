@@ -132,18 +132,28 @@ class LibraryController extends ChangeNotifier {
     return _mediaStorageGateway.openAppPermissionSettings();
   }
 
-  /// Re-checks permission status when the app returns to the foreground and
-  /// triggers a sync if permission was newly granted in OS settings.
+  /// Re-checks permission status when the app returns to the foreground.
+  ///
+  /// When permission was revoked while backgrounded, pauses active playback so
+  /// the player does not fail on revoked MediaStore URIs. When permission is
+  /// granted, runs a lightweight rescan so files added, renamed, or deleted
+  /// externally while backgrounded stay synchronized with SQLite, playlists,
+  /// and the active playback queue.
   Future<void> refreshPermissionOnResume() async {
     try {
       final MediaPermissionStatus previous = _permissionStatus;
       final MediaPermissionStatus current =
           await _mediaStorageGateway.checkPermissionStatus();
       _permissionStatus = current;
+
+      if (previous == MediaPermissionStatus.granted &&
+          current != MediaPermissionStatus.granted) {
+        _playbackController.pausePlayback();
+      }
+
       _safeNotify();
 
-      if (previous != MediaPermissionStatus.granted &&
-          current == MediaPermissionStatus.granted) {
+      if (current == MediaPermissionStatus.granted) {
         await rescanLibrary();
       }
     } catch (error) {

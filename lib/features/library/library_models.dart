@@ -53,7 +53,8 @@ enum SongSortOrder {
   final String label;
 }
 
-/// Phase 1 preview states for inspecting populated, empty, and permission UIs.
+/// Active presentation state of the Library tab based on runtime permissions
+/// and local track availability.
 enum LibraryViewState {
   /// Standard populated library view.
   populated('Populated'),
@@ -67,10 +68,10 @@ enum LibraryViewState {
   /// Permanently denied permission recovery screen.
   permissionPermanentlyDenied('Denied');
 
-  /// Creates a [LibraryViewState] with its preview [label].
+  /// Creates a [LibraryViewState] with its display [label].
   const LibraryViewState(this.label);
 
-  /// Short label for the dev state preview toggle.
+  /// Short human-readable label for this library view state.
   final String label;
 }
 

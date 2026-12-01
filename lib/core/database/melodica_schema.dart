@@ -23,6 +23,9 @@ abstract final class MelodicaSchema {
   /// Direct-URL audio downloads table name.
   static const String downloadsTable = 'downloads';
 
+  /// Key-value application settings table name.
+  static const String appSettingsTable = 'app_settings';
+
   /// Required index names created by schema version 1.
   static const List<String> v1IndexNames = <String>[
     'idx_tracks_album_artist',
@@ -49,6 +52,12 @@ abstract final class MelodicaSchema {
               'downloads tables with indexes.',
           migrate: _migrateV1,
         ),
+        DatabaseMigration(
+          version: 2,
+          description:
+              'Create app_settings table for persisted user preferences.',
+          migrate: _migrateV2,
+        ),
       ]);
 
   /// Current production schema version.
@@ -59,6 +68,17 @@ abstract final class MelodicaSchema {
     for (final String statement in _v1Statements) {
       await executor.execute(statement);
     }
+  }
+
+  /// Applies schema version 2 tables using [executor].
+  static Future<void> _migrateV2(DatabaseExecutor executor) async {
+    await executor.execute('''
+      CREATE TABLE $appSettingsTable (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   static const List<String> _v1Statements = <String>[

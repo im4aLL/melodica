@@ -20,8 +20,8 @@ import 'widgets/theme_mode_selector.dart';
 /// Minimal, purposeful Settings screen for Melodica v1.
 ///
 /// Hosts live Dark / Light / System appearance switching, local library folder
-/// information and manual rescan, app version & Android Auto sideloading setup
-/// instructions, and optional Phase 1 library state preview controls.
+/// information and manual rescan, and app version & Android Auto sideloading
+/// setup instructions.
 class SettingsScreen extends StatefulWidget {
   /// Creates a [SettingsScreen].
   const SettingsScreen({
@@ -29,8 +29,6 @@ class SettingsScreen extends StatefulWidget {
     this.libraryController,
     this.themeModeOverride,
     this.onThemeModeChangedOverride,
-    this.currentLibraryViewState,
-    this.onSelectLibraryViewState,
     super.key,
   });
 
@@ -46,13 +44,6 @@ class SettingsScreen extends StatefulWidget {
   /// Optional theme change callback when mounted outside [MelodicaShellScope].
   final ValueChanged<ThemeMode>? onThemeModeChangedOverride;
 
-  /// Current Phase 1 preview state of the Library tab, if preview controls
-  /// should be displayed.
-  final LibraryViewState? currentLibraryViewState;
-
-  /// Callback invoked when the user switches the Phase 1 Library preview state.
-  final ValueChanged<LibraryViewState>? onSelectLibraryViewState;
-
   /// Watched local storage directory displayed in the Library section.
   static const String watchedFolderPath = 'Music/Melodica/';
 
@@ -67,8 +58,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _hasRescannedRecently = false;
 
-  /// Triggers a real MediaStore rescan when [libraryController] is wired, or
-  /// surfaces mock rescan confirmation in standalone Phase 1 mode.
+  /// Triggers a MediaStore rescan when [libraryController] is wired, or
+  /// surfaces rescan confirmation for standalone in-memory test harnesses.
   Future<void> _handleRescanLibrary(
     int trackCount,
     LibraryController? libraryController,
@@ -283,10 +274,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               'settings_rescan_library_row',
                             ),
                             semanticLabel: 'Rescan Library',
-                            onTap: () => _handleRescanLibrary(
-                              tracks.length,
-                              activeLibraryController,
-                            ),
+                            onTap: isSyncing
+                                ? null
+                                : () => _handleRescanLibrary(
+                                    tracks.length,
+                                    activeLibraryController,
+                                  ),
                             child: Padding(
                               padding: const EdgeInsets.all(MelodicaSpacing.md),
                               child: Row(
@@ -433,80 +426,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                     ),
-                    if (widget.onSelectLibraryViewState != null &&
-                        widget.currentLibraryViewState != null) ...<Widget>[
-                      const SizedBox(height: MelodicaSpacing.lg),
-                      const _SectionLabel(text: 'PHASE 1 PREVIEW'),
-                      const SizedBox(height: MelodicaSpacing.xs),
-                      _SettingsGroupCard(
-                        child: Padding(
-                          padding: const EdgeInsets.all(MelodicaSpacing.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                'Library State Preview',
-                                style: MelodicaTypography.titleMedium.copyWith(
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Inspect empty folder and Android permission screens.',
-                                style: MelodicaTypography.bodySmall.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: MelodicaSpacing.sm),
-                              Wrap(
-                                spacing: MelodicaSpacing.xs,
-                                runSpacing: MelodicaSpacing.xs,
-                                children: LibraryViewState.values
-                                    .map((LibraryViewState state) {
-                                  final bool isSelected =
-                                      state == widget.currentLibraryViewState;
-                                  return PressableScale(
-                                    semanticLabel:
-                                        'Preview ${state.label} state',
-                                    onTap: () {
-                                      widget.onSelectLibraryViewState!(state);
-                                      Navigator.of(context).pop();
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: MelodicaSpacing.sm,
-                                        vertical: MelodicaSpacing.xs,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? colors.accent
-                                            : colors.background,
-                                        borderRadius: MelodicaRadii.pillRadius,
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? colors.accent
-                                              : colors.borderHairline,
-                                          width: MelodicaSpacing.hairline,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        state.label,
-                                        style: MelodicaTypography.labelMedium
-                                            .copyWith(
-                                          color: isSelected
-                                              ? colors.onAccent
-                                              : colors.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(growable: false),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 );
               },

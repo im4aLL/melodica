@@ -77,8 +77,8 @@ Future<void> showTrackOverflowSheet({
               showFloatingLibrarySnackBar(
                 messenger,
                 removed
-                    ? 'Removed "${track.title}" from mock library'
-                    : 'Could not remove "${track.title}" from mock library',
+                    ? 'Removed "${track.title}" from library'
+                    : 'Could not remove "${track.title}"',
               );
             },
           );
