@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/models/persistence_failure.dart';
 import '../../core/platform/audio_engine/audio_engine_models.dart';
+import '../../features/downloads/downloads_controller.dart';
 import '../../features/downloads/downloads_tab_screen.dart';
 import '../../features/library/library_controller.dart';
 import '../../features/library/library_tab_screen.dart';
@@ -29,6 +30,7 @@ class MelodicaShell extends StatefulWidget {
     required this.themeMode,
     required this.onThemeModeChanged,
     this.libraryController,
+    this.downloadsController,
     super.key,
   });
 
@@ -45,6 +47,9 @@ class MelodicaShell extends StatefulWidget {
   /// device file deletion.
   final LibraryController? libraryController;
 
+  /// Optional live downloads controller backed by SQLite and HTTP staging.
+  final DownloadsController? downloadsController;
+
   @override
   State<MelodicaShell> createState() => _MelodicaShellState();
 }
@@ -57,6 +62,7 @@ class _MelodicaShellState extends State<MelodicaShell>
   final ValueNotifier<bool> _activeTabCanPop = ValueNotifier<bool>(false);
   StreamSubscription<AudioPlaybackFailure>? _playbackFailureSub;
   StreamSubscription<PersistenceFailure>? _catalogFailureSub;
+  StreamSubscription<PersistenceFailure>? _downloadsFailureSub;
 
   late final Map<MelodicaTab, GlobalKey<NavigatorState>> _navigatorKeys =
       <MelodicaTab, GlobalKey<NavigatorState>>{
@@ -84,26 +90,34 @@ class _MelodicaShellState extends State<MelodicaShell>
   void didUpdateWidget(covariant MelodicaShell oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.controller != oldWidget.controller) {
+    if (widget.controller != oldWidget.controller ||
+        widget.downloadsController != oldWidget.downloadsController) {
       _attachPlaybackFailureListener();
     }
 
-    if (widget.libraryController != oldWidget.libraryController) {
+    if (widget.libraryController != oldWidget.libraryController ||
+        widget.downloadsController != oldWidget.downloadsController) {
       _triggerInitialSync();
     }
   }
 
-  /// Listens for non-fatal playback and catalog persistence errors and
-  /// surfaces a brief snackbar.
+  /// Listens for non-fatal playback, catalog, and download persistence errors
+  /// and surfaces a brief snackbar.
   void _attachPlaybackFailureListener() {
     unawaited(_playbackFailureSub?.cancel());
     unawaited(_catalogFailureSub?.cancel());
+    unawaited(_downloadsFailureSub?.cancel());
     _playbackFailureSub = widget.controller.playbackFailureStream.listen((
       AudioPlaybackFailure failure,
     ) {
       _showFailureSnackBar(failure.message);
     });
     _catalogFailureSub = widget.controller.catalog.failureStream.listen((
+      PersistenceFailure failure,
+    ) {
+      _showFailureSnackBar(failure.message);
+    });
+    _downloadsFailureSub = widget.downloadsController?.failureStream.listen((
       PersistenceFailure failure,
     ) {
       _showFailureSnackBar(failure.message);
@@ -128,6 +142,13 @@ class _MelodicaShellState extends State<MelodicaShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.libraryController?.refreshPermissionOnResume();
+      final DownloadsController? downloadsController =
+          widget.downloadsController;
+
+      if (downloadsController != null) {
+        unawaited(downloadsController.syncNotification());
+      }
+
       return;
     }
 
@@ -146,12 +167,19 @@ class _MelodicaShellState extends State<MelodicaShell>
     if (libraryController != null && !libraryController.hasInitialized) {
       libraryController.initializeAndSync();
     }
+
+    final DownloadsController? downloadsController = widget.downloadsController;
+
+    if (downloadsController != null && !downloadsController.hasInitialized) {
+      unawaited(downloadsController.initialize());
+    }
   }
 
   @override
   void dispose() {
     unawaited(_playbackFailureSub?.cancel());
     unawaited(_catalogFailureSub?.cancel());
+    unawaited(_downloadsFailureSub?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     _activeTabCanPop.dispose();
     super.dispose();
@@ -205,7 +233,9 @@ class _MelodicaShellState extends State<MelodicaShell>
         controller: widget.controller,
       ),
       MelodicaTab.search => SearchTabScreen(controller: widget.controller),
-      MelodicaTab.downloads => const DownloadsTabScreen(),
+      MelodicaTab.downloads => DownloadsTabScreen(
+        controller: widget.downloadsController,
+      ),
     };
   }
 

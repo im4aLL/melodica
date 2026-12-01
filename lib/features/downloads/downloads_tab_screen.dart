@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ionicons/ionicons.dart';
@@ -57,6 +59,7 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
     super.initState();
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? DownloadsController();
+    _initializeControllerIfNeeded();
     _urlFocusNode.addListener(_handleFocusChanged);
   }
 
@@ -69,6 +72,14 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
       }
       _ownsController = widget.controller == null;
       _controller = widget.controller ?? DownloadsController();
+      _initializeControllerIfNeeded();
+    }
+  }
+
+  /// Hydrates persisted downloads when [_controller] is backed by SQLite.
+  void _initializeControllerIfNeeded() {
+    if (!_controller.hasInitialized) {
+      unawaited(_controller.initialize());
     }
   }
 
@@ -232,12 +243,33 @@ class _DownloadsTabScreenState extends State<DownloadsTabScreen> {
     );
   }
 
-  /// Builds either the empty downloads view or the scrollable list of rows.
+  /// Builds the error, empty, or scrollable downloads list view.
   Widget _buildDownloadsBody(
     MelodicaColors colors,
     List<DownloadItem> items,
     double bottomInset,
   ) {
+    if (items.isEmpty && _controller.initializationError != null) {
+      return SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(
+          MelodicaSpacing.screenHorizontal,
+          MelodicaSpacing.lg,
+          MelodicaSpacing.screenHorizontal,
+          bottomInset,
+        ),
+        child: EmptyErrorState(
+          icon: Ionicons.alertCircleOutline,
+          title: 'Could not load downloads',
+          message:
+              'Melodica could not open your saved download history. Tap Retry to try again.',
+          actionLabel: 'Retry',
+          onAction: () => unawaited(_controller.initialize()),
+          isError: true,
+        ),
+      );
+    }
+
     if (items.isEmpty) {
       return SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

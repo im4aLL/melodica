@@ -11,6 +11,8 @@ import 'package:melodica/features/downloads/downloads_controller.dart';
 import 'package:melodica/features/downloads/downloads_tab_screen.dart';
 import 'package:melodica/features/downloads/widgets/download_url_input.dart';
 
+import 'support/downloads_test_support.dart';
+
 /// Wraps [child] in Melodica dark theme, [Scaffold], and [MelodicaShellScope].
 Widget _wrapScreen(Widget child) {
   return MaterialApp(
@@ -116,7 +118,10 @@ void main() {
       expect(controller.items.first.status, DownloadStatus.downloading);
       expect(controller.items.first.suggestedFileName, 'midnight_drift.mp3');
 
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await waitUntil(
+        () => controller.items.first.status == DownloadStatus.readyToSave,
+        reason: 'the simulated transfer to finish',
+      );
 
       expect(controller.items.first.status, DownloadStatus.readyToSave);
       expect(controller.items.first.progress, 1.0);
@@ -393,6 +398,98 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.items.first.status, DownloadStatus.readyToSave);
+    });
+
+    testWidgets('row subtitle strips URL query and fragment tokens',
+        (WidgetTester tester) async {
+      final DownloadsController controller = DownloadsController(
+        initialItems: <DownloadItem>[
+          DownloadItem(
+            id: 'dl_token',
+            url: 'https://cdn.example.org/audio/active_track.mp3'
+                '?token=secret-token&expires=99#t=12',
+            status: DownloadStatus.downloading,
+            suggestedFileName: 'active_track.mp3',
+            title: 'Active Track',
+            progress: 0.4,
+            bytesReceived: 400,
+            totalBytes: 1000,
+            createdAt: DateTime(2026, 11, 29, 20, 0),
+          ),
+        ],
+        simulationTickDuration: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(DownloadsTabScreen(controller: controller)),
+      );
+
+      final Text subtitle = tester.widget<Text>(
+        find.textContaining('audio/active_track.mp3'),
+      );
+      expect(subtitle.data, isNotNull);
+      expect(subtitle.data, isNot(contains('?')));
+      expect(subtitle.data, isNot(contains('#')));
+      expect(subtitle.data, endsWith('/audio/active_track.mp3'));
+      expect(find.textContaining('token='), findsNothing);
+      expect(find.textContaining('secret-token'), findsNothing);
+      expect(find.text('Active Track'), findsOneWidget);
+      expect(find.text('Downloading'), findsOneWidget);
+    });
+
+    testWidgets('row subtitle omits URL credentials, query, and fragment',
+        (WidgetTester tester) async {
+      final DownloadsController controller = DownloadsController(
+        initialItems: <DownloadItem>[
+          DownloadItem(
+            id: 'dl_credentials',
+            url: 'https://user:pass@cdn.example.org/audio/active_track.mp3'
+                '?token=secret#t=1',
+            status: DownloadStatus.downloading,
+            suggestedFileName: 'active_track.mp3',
+            title: 'Active Track',
+            progress: 0.4,
+            bytesReceived: 400,
+            totalBytes: 1000,
+            createdAt: DateTime(2026, 11, 29, 20, 0),
+          ),
+        ],
+        simulationTickDuration: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(DownloadsTabScreen(controller: controller)),
+      );
+
+      expect(
+        find.text('https://cdn.example.org/audio/active_track.mp3'),
+        findsOneWidget,
+      );
+
+      final List<String> renderedText = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((Text text) => text.data ?? '')
+          .toList(growable: false);
+
+      for (final String secret in <String>[
+        'user:pass',
+        'pass@',
+        'token=',
+        '#t=1',
+      ]) {
+        expect(
+          find.textContaining(secret),
+          findsNothing,
+          reason: 'the row must not render "$secret"',
+        );
+        expect(
+          renderedText.where((String text) => text.contains(secret)),
+          isEmpty,
+          reason: 'no rendered text may contain "$secret"',
+        );
+      }
     });
 
     testWidgets('Clear All transitions list to empty downloads state',

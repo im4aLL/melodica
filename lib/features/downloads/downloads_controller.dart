@@ -1,106 +1,107 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
 import '../../core/fixtures/mock_fixtures.dart';
 import '../../core/models/download_item.dart';
+import '../../core/models/persistence_failure.dart';
+import 'audio_url_validator.dart';
+import 'direct_audio_download_manager.dart';
+import 'download_task_backend.dart';
+import 'download_title_formatter.dart';
 
-/// Supported direct audio file extensions from `product.md`.
-const List<String> supportedAudioExtensions = <String>[
-  '.mp3',
-  '.m4a',
-  '.flac',
-  '.ogg',
-  '.wav',
-  '.opus',
-];
+export 'audio_url_validator.dart' show supportedAudioExtensions;
 
-/// In-memory Phase 1 controller managing direct-URL download state,
-/// validation, and simulated progress transitions.
+/// Controller managing direct-URL download state for the Downloads tab UI.
+///
+/// Use [DownloadsController.live] in production to back downloads with
+/// [DirectAudioDownloadManager], SQLite persistence, and app-private staging.
+/// The default constructor runs in-memory simulated transfers for isolated
+/// widget testing and design previews.
 class DownloadsController extends ChangeNotifier {
-  /// Creates a [DownloadsController] seeded with [initialItems] or
-  /// [MockFixtures.downloads].
+  /// Creates a simulated in-memory [DownloadsController] seeded with
+  /// [initialItems] or [MockFixtures.downloads].
   DownloadsController({
     List<DownloadItem>? initialItems,
-    this.simulationTickDuration = const Duration(milliseconds: 350),
-  }) : _items = List<DownloadItem>.of(initialItems ?? MockFixtures.downloads);
+    Duration simulationTickDuration = const Duration(milliseconds: 350),
+  }) : this._(
+         backend: SimulatedDownloadTaskBackend(
+           initialItems: initialItems ?? MockFixtures.downloads,
+           simulationTickDuration: simulationTickDuration,
+         ),
+         simulationTickDuration: simulationTickDuration,
+       );
 
-  /// Interval between simulated progress ticks for Phase 1 mock downloads.
+  /// Creates a live [DownloadsController] backed by [downloadManager].
+  DownloadsController.live({
+    required DirectAudioDownloadManager downloadManager,
+  }) : this._(
+         backend: LiveDownloadTaskBackend(downloadManager: downloadManager),
+         simulationTickDuration: Duration.zero,
+       );
+
+  /// Creates a [DownloadsController] wired to [backend].
+  DownloadsController._({
+    required this._backend,
+    required this.simulationTickDuration,
+  }) {
+    _backend.attachListener(_handleBackendChanged);
+  }
+
+  /// Interval between simulated progress ticks for mock downloads.
   final Duration simulationTickDuration;
 
-  final List<DownloadItem> _items;
-  final Map<String, Timer> _activeTimers = <String, Timer>{};
-  int _nextIdCounter = 1;
+  final DownloadTaskBackend _backend;
+  bool _isDisposed = false;
+
+  /// Whether this controller is backed by a live [DirectAudioDownloadManager].
+  bool get isLive => _backend.isLive;
+
+  /// Whether initial download history has finished loading.
+  bool get hasInitialized => _backend.hasInitialized;
+
+  /// Most recent error encountered while loading saved downloads, if any.
+  Object? get initializationError => _backend.initializationError;
+
+  /// Stream of recoverable SQLite or staging persistence failures in live mode.
+  Stream<PersistenceFailure> get failureStream => _backend.failureStream;
 
   /// Unmodifiable snapshot of download items in display order.
-  List<DownloadItem> get items => List<DownloadItem>.unmodifiable(_items);
+  List<DownloadItem> get items => _backend.items;
+
+  /// Hydrates persisted download history when backed by a live manager.
+  ///
+  /// Errors are captured in [initializationError] rather than thrown so
+  /// fire-and-forget UI callers can render a retryable state safely.
+  Future<void> initialize() => _backend.initialize();
+
+  /// Reconciles the OS download notification with the current set of active
+  /// downloads.
+  Future<void> syncNotification() => _backend.syncNotification();
 
   /// Validates [rawUrl] as a direct HTTP/HTTPS audio URL.
   ///
-  /// Returns a human-readable validation error message, or `null` if valid.
-  static String? validateAudioUrl(String rawUrl) {
-    final String trimmed = rawUrl.trim();
-    if (trimmed.isEmpty) {
-      return 'Paste a direct audio URL to start downloading.';
-    }
-
-    final Uri? uri = Uri.tryParse(trimmed);
-    if (uri == null ||
-        !uri.hasScheme ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty) {
-      return 'Enter a valid http:// or https:// audio URL.';
-    }
-
-    final String lowerPath = uri.path.toLowerCase();
-    final bool hasSupportedExtension = supportedAudioExtensions.any(
-      (String ext) => lowerPath.endsWith(ext),
+  /// When [requireAudioExtension] is `true`, the URL path must end with one of
+  /// [supportedAudioExtensions]. Returns a human-readable validation error
+  /// message, or `null` if valid.
+  static String? validateAudioUrl(
+    String rawUrl, {
+    bool requireAudioExtension = true,
+  }) {
+    return AudioUrlValidator.validateUrl(
+      rawUrl,
+      requireAudioExtension: requireAudioExtension,
     );
-    if (!hasSupportedExtension) {
-      return 'URL must point to a direct audio file (.mp3, .m4a, .flac, .ogg, .wav, .opus).';
-    }
-
-    return null;
   }
 
   /// Derives a clean filename with extension from [uri].
   ///
   /// [Uri.pathSegments] already percent-decodes each segment, so no additional
   /// decoding pass is performed.
-  static String deriveFileName(Uri uri) {
-    final List<String> segments = uri.pathSegments
-        .where((String segment) => segment.trim().isNotEmpty)
-        .toList(growable: false);
-
-    if (segments.isNotEmpty) {
-      return segments.last;
-    }
-
-    return 'downloaded_track.mp3';
-  }
+  static String deriveFileName(Uri uri) => deriveDownloadFileName(uri);
 
   /// Derives a readable track title from [fileName] by stripping its extension
   /// and replacing separators with spaces.
   static String deriveTitleFromFileName(String fileName) {
-    final ({String baseName, String extension}) parts = splitFileName(fileName);
-    final String cleaned = parts.baseName
-        .replaceAll(RegExp(r'[_-]+'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-
-    if (cleaned.isEmpty) {
-      return 'Untitled Track';
-    }
-
-    return cleaned
-        .split(' ')
-        .map((String word) {
-          if (word.isEmpty) {
-            return word;
-          }
-          return '${word[0].toUpperCase()}${word.substring(1)}';
-        })
-        .join(' ');
+    return deriveDownloadTitleFromFileName(fileName);
   }
 
   /// Splits [fileName] into its base name and trailing audio extension
@@ -109,6 +110,7 @@ class DownloadsController extends ChangeNotifier {
     String fileName,
   ) {
     final int dotIndex = fileName.lastIndexOf('.');
+
     if (dotIndex <= 0 || dotIndex == fileName.length - 1) {
       return (baseName: fileName, extension: '');
     }
@@ -119,123 +121,40 @@ class DownloadsController extends ChangeNotifier {
     );
   }
 
-  /// Formats [bytes] into a compact human-readable megabyte string.
-  static String formatBytes(int bytes) {
-    final double megabytes = bytes / (1000 * 1000);
-    return '${megabytes.toStringAsFixed(1)} MB';
-  }
+  /// Formats [bytes] into a compact human-readable size string.
+  static String formatBytes(int bytes) => formatDownloadBytes(bytes);
 
-  /// Validates [rawUrl], adds a new mock download item if valid, and starts
-  /// simulated progress toward [DownloadStatus.readyToSave].
+  /// Validates [rawUrl] and starts a direct download (live or simulated).
   ///
-  /// Returns a validation error message if [rawUrl] is invalid, or `null` on
-  /// success.
+  /// Returns an inline validation error message if [rawUrl] is invalid, or
+  /// `null` when the download has been accepted.
   String? submitUrl(String rawUrl) {
-    final String? error = validateAudioUrl(rawUrl);
+    final String? error = validateAudioUrl(
+      rawUrl,
+      requireAudioExtension: _backend.requiresAudioExtensionOnSubmit,
+    );
+
     if (error != null) {
       return error;
     }
 
-    final Uri uri = Uri.parse(rawUrl.trim());
-    final String fileName = deriveFileName(uri);
-    final String derivedTitle = deriveTitleFromFileName(fileName);
-    final String id = 'dl_mock_${_nextIdCounter++}';
-    const int mockTotalBytes = 12400000;
-
-    final DownloadItem item = DownloadItem(
-      id: id,
-      url: rawUrl.trim(),
-      status: DownloadStatus.downloading,
-      suggestedFileName: fileName,
-      title: derivedTitle,
-      artist: 'Unknown Artist',
-      album: 'Unknown Album',
-      progress: 0.05,
-      bytesReceived: (mockTotalBytes * 0.05).round(),
-      totalBytes: mockTotalBytes,
-      createdAt: DateTime.now(),
-    );
-
-    _items.insert(0, item);
-    notifyListeners();
-    _startSimulation(id);
+    _backend.submitUrl(rawUrl.trim());
     return null;
   }
 
   /// Cancels an active download matching [id], transitioning it to
   /// [DownloadStatus.cancelled].
-  void cancelDownload(String id) {
-    _cancelTimer(id);
-    final int index = _indexById(id);
-    if (index == -1) {
-      return;
-    }
+  void cancelDownload(String id) => _backend.cancelDownload(id);
 
-    final DownloadItem current = _items[index];
-    if (current.status != DownloadStatus.downloading) {
-      return;
-    }
+  /// Retries a cancelled or failed download matching [id].
+  void retryDownload(String id) => _backend.retryDownload(id);
 
-    _items[index] = current.copyWith(status: DownloadStatus.cancelled);
-    notifyListeners();
-  }
+  /// Removes the download item matching [id] from the list and cleans up any
+  /// staged file in live mode.
+  void dismissDownload(String id) => _backend.dismissDownload(id);
 
-  /// Retries a cancelled or failed download matching [id], restarting
-  /// simulated progress toward [DownloadStatus.readyToSave].
-  void retryDownload(String id) {
-    _cancelTimer(id);
-    final int index = _indexById(id);
-    if (index == -1) {
-      return;
-    }
-
-    final DownloadItem current = _items[index];
-    if (current.status != DownloadStatus.cancelled &&
-        current.status != DownloadStatus.failed) {
-      return;
-    }
-
-    final int totalBytes = current.totalBytes ?? 12400000;
-    final String fileName = current.suggestedFileName;
-    final String title = current.title ?? deriveTitleFromFileName(fileName);
-
-    _items[index] = current.copyWith(
-      status: DownloadStatus.downloading,
-      title: title,
-      progress: 0.05,
-      bytesReceived: (totalBytes * 0.05).round(),
-      totalBytes: totalBytes,
-      clearErrorMessage: true,
-    );
-    notifyListeners();
-    _startSimulation(id);
-  }
-
-  /// Removes the download item matching [id] from the list.
-  void dismissDownload(String id) {
-    _cancelTimer(id);
-    final int index = _indexById(id);
-    if (index == -1) {
-      return;
-    }
-
-    _items.removeAt(index);
-    notifyListeners();
-  }
-
-  /// Clears all items from the download list and cancels any active timers.
-  void clearAll() {
-    for (final Timer timer in _activeTimers.values) {
-      timer.cancel();
-    }
-    _activeTimers.clear();
-    if (_items.isEmpty) {
-      return;
-    }
-
-    _items.clear();
-    notifyListeners();
-  }
+  /// Clears all items from the download list and cancels any active transfers.
+  void clearAll() => _backend.clearAll();
 
   /// Commits edited save-time metadata for [id] and transitions it to
   /// [DownloadStatus.saved].
@@ -246,95 +165,26 @@ class DownloadsController extends ChangeNotifier {
     required String album,
     required String fileName,
   }) {
-    _cancelTimer(id);
-    final int index = _indexById(id);
-    if (index == -1) {
-      return;
-    }
-
-    final DownloadItem current = _items[index];
-    final int completedBytes = current.totalBytes ?? current.bytesReceived;
-    final String sanitizedFileName = fileName.trim().isEmpty
-        ? current.suggestedFileName
-        : fileName.trim();
-    final String resolvedTitle = title.trim().isEmpty
-        ? deriveTitleFromFileName(sanitizedFileName)
-        : title.trim();
-
-    _items[index] = current.copyWith(
-      status: DownloadStatus.saved,
-      title: resolvedTitle,
-      artist: artist.trim().isEmpty ? 'Unknown Artist' : artist.trim(),
-      album: album.trim().isEmpty ? 'Unknown Album' : album.trim(),
-      suggestedFileName: sanitizedFileName,
-      progress: 1.0,
-      bytesReceived: completedBytes,
-      totalBytes: completedBytes,
-      clearErrorMessage: true,
+    _backend.saveReviewedMetadata(
+      id: id,
+      title: title,
+      artist: artist,
+      album: album,
+      fileName: fileName,
     );
-    notifyListeners();
   }
 
-  /// Starts a finite simulated download progression for [id].
-  void _startSimulation(String id) {
-    _cancelTimer(id);
-    const List<double> steps = <double>[0.35, 0.72, 1.0];
-    int stepIndex = 0;
-
-    _activeTimers[id] = Timer.periodic(simulationTickDuration, (Timer timer) {
-      final int index = _indexById(id);
-      if (index == -1 || _items[index].status != DownloadStatus.downloading) {
-        _cancelTimer(id);
-        return;
-      }
-
-      final DownloadItem current = _items[index];
-      final double nextProgress = steps[stepIndex];
-      final int totalBytes = current.totalBytes ?? 12400000;
-      final int nextBytes = (totalBytes * nextProgress).round();
-      stepIndex += 1;
-
-      if (nextProgress >= 1.0) {
-        _items[index] = current.copyWith(
-          status: DownloadStatus.readyToSave,
-          progress: 1.0,
-          bytesReceived: totalBytes,
-          totalBytes: totalBytes,
-        );
-        _cancelTimer(id);
-      } else {
-        _items[index] = current.copyWith(
-          progress: nextProgress,
-          bytesReceived: nextBytes,
-          totalBytes: totalBytes,
-        );
-      }
-
+  /// Forwards backend state changes to [ChangeNotifier] listeners while active.
+  void _handleBackendChanged() {
+    if (!_isDisposed) {
       notifyListeners();
-    });
-  }
-
-  /// Cancels and removes any active timer associated with [id].
-  void _cancelTimer(String id) {
-    _activeTimers.remove(id)?.cancel();
-  }
-
-  /// Finds the index of the item matching [id], or `-1` if absent.
-  int _indexById(String id) {
-    for (int i = 0; i < _items.length; i++) {
-      if (_items[i].id == id) {
-        return i;
-      }
     }
-    return -1;
   }
 
   @override
   void dispose() {
-    for (final Timer timer in _activeTimers.values) {
-      timer.cancel();
-    }
-    _activeTimers.clear();
+    _isDisposed = true;
+    _backend.dispose();
     super.dispose();
   }
 }

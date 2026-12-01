@@ -7,7 +7,7 @@ import '../../../app/theme/melodica_spacing.dart';
 import '../../../app/theme/melodica_typography.dart';
 import '../../../core/models/download_item.dart';
 import '../../../core/widgets/pressable_scale.dart';
-import '../downloads_controller.dart';
+import '../download_title_formatter.dart';
 
 /// Displays a single download task row tailored to its [DownloadStatus].
 class DownloadItemRow extends StatelessWidget {
@@ -76,14 +76,32 @@ class DownloadItemRow extends StatelessWidget {
       return item.artist!;
     }
 
-    return item.url;
+    return _displayUrl(item.url);
+  }
+
+  /// Strips credentials, query-string, and fragment parameters from [rawUrl]
+  /// before display so user credentials and signed tokens are not exposed in
+  /// the UI subtitle.
+  String _displayUrl(String rawUrl) {
+    final Uri? parsed = Uri.tryParse(rawUrl);
+
+    if (parsed != null && parsed.hasScheme && parsed.host.isNotEmpty) {
+      return Uri(
+        scheme: parsed.scheme,
+        host: parsed.host,
+        port: parsed.hasPort ? parsed.port : null,
+        path: parsed.path,
+      ).toString();
+    }
+
+    return rawUrl.split('?').first.split('#').first;
   }
 
   /// Formats the byte progress label for an active download.
   String _byteProgressLabel() {
-    final String received = DownloadsController.formatBytes(item.bytesReceived);
+    final String received = formatDownloadBytes(item.bytesReceived);
     if (item.totalBytes != null && item.totalBytes! > 0) {
-      final String total = DownloadsController.formatBytes(item.totalBytes!);
+      final String total = formatDownloadBytes(item.totalBytes!);
       return '$received / $total';
     }
     return received;
@@ -148,16 +166,25 @@ class DownloadItemRow extends StatelessWidget {
 
   /// Builds progress bar, percentage, byte counter, and Cancel action.
   Widget _buildDownloadingSection(MelodicaColors colors) {
+    final bool hasKnownTotal = item.totalBytes != null && item.totalBytes! > 0;
+    final String percentageLabel = hasKnownTotal
+        ? '${(item.progress * 100).clamp(0, 100).round()}%'
+        : (item.bytesReceived > 0 ? '...' : '0%');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         const SizedBox(height: MelodicaSpacing.sm),
-        _DownloadProgressBar(progress: item.progress),
+        _DownloadProgressBar(
+          progress: hasKnownTotal
+              ? item.progress
+              : (item.bytesReceived > 0 ? 0.25 : 0.0),
+        ),
         const SizedBox(height: MelodicaSpacing.xs),
         Row(
           children: <Widget>[
             Text(
-              '${(item.progress * 100).clamp(0, 100).round()}%',
+              percentageLabel,
               style: MelodicaTypography.timestampLarge.copyWith(
                 color: colors.textPrimary,
               ),

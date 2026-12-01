@@ -3,13 +3,18 @@ import 'package:flutter/services.dart';
 
 import 'app/melodica_app.dart';
 import 'core/artwork/artwork_cache_service.dart';
+import 'core/database/download_repository.dart';
 import 'core/database/melodica_database.dart';
 import 'core/database/playback_state_repository.dart';
 import 'core/database/playlist_repository.dart';
 import 'core/database/track_repository.dart';
 import 'core/platform/audio_engine/just_audio_session_controller.dart';
+import 'core/platform/downloads/android_download_notification_service.dart';
 import 'core/platform/media_storage/android_media_storage_gateway.dart';
 import 'core/platform/metadata/android_metadata_service.dart';
+import 'features/downloads/direct_audio_download_manager.dart';
+import 'features/downloads/download_staging_store.dart';
+import 'features/downloads/downloads_controller.dart';
 import 'features/library/library_controller.dart';
 import 'features/library/library_sync_service.dart';
 import 'features/player/mock_playback_controller.dart';
@@ -28,10 +33,22 @@ Future<void> main() async {
   final PlaylistRepository playlistRepository = PlaylistRepository(database);
   final PlaybackStateRepository playbackStateRepository =
       PlaybackStateRepository(database);
+  final DownloadRepository downloadRepository = DownloadRepository(database);
   final AndroidMediaStorageGateway mediaStorageGateway =
       AndroidMediaStorageGateway();
   final AndroidMetadataService metadataService = AndroidMetadataService();
+  final AndroidDownloadNotificationService downloadNotificationService =
+      AndroidDownloadNotificationService();
   final ArtworkCacheService artworkCacheService = ArtworkCacheService();
+  final DownloadStagingStore downloadStagingStore = DownloadStagingStore();
+  final DirectAudioDownloadManager downloadManager = DirectAudioDownloadManager(
+    downloadRepository: downloadRepository,
+    stagingStore: downloadStagingStore,
+    notificationService: downloadNotificationService,
+  );
+  final DownloadsController downloadsController = DownloadsController.live(
+    downloadManager: downloadManager,
+  );
   final LibrarySyncService syncService = LibrarySyncService(
     mediaStorageGateway: mediaStorageGateway,
     trackRepository: trackRepository,
@@ -65,6 +82,7 @@ Future<void> main() async {
     MelodicaApp(
       playbackController: playbackController,
       libraryController: libraryController,
+      downloadsController: downloadsController,
     ),
   );
 }

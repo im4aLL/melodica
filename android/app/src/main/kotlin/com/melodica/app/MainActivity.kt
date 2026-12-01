@@ -36,6 +36,10 @@ class MainActivity : AudioServiceActivity() {
         metaChannel.setMethodCallHandler(metaHandler)
         metadataHandler = metaHandler
         metadataChannel = metaChannel
+
+        if (!flutterEngine.plugins.has(DownloadNotificationPlugin::class.java)) {
+            flutterEngine.plugins.add(DownloadNotificationPlugin())
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/downloads/downloads_controller.dart';
 import '../features/library/library_controller.dart';
 import '../features/player/mock_playback_controller.dart';
 import 'shell/melodica_shell.dart';
@@ -9,13 +10,15 @@ import 'theme/melodica_theme.dart';
 class MelodicaApp extends StatefulWidget {
   /// Creates the root [MelodicaApp].
   ///
-  /// An optional [playbackController] and [libraryController] can be injected
-  /// for real platform/database wiring or testing; otherwise [MelodicaApp]
-  /// creates and owns a [MockPlaybackController].
+  /// Optional [playbackController], [libraryController], and
+  /// [downloadsController] can be injected for real platform/database wiring
+  /// or testing; otherwise [MelodicaApp] creates and owns a
+  /// [MockPlaybackController].
   /// [initialThemeMode] defaults to [ThemeMode.dark].
   const MelodicaApp({
     this.playbackController,
     this.libraryController,
+    this.downloadsController,
     this.initialThemeMode = ThemeMode.dark,
     super.key,
   });
@@ -26,6 +29,9 @@ class MelodicaApp extends StatefulWidget {
   /// Optional library controller managing runtime permissions, MediaStore sync,
   /// and confirmed device file deletion.
   final LibraryController? libraryController;
+
+  /// Optional live downloads controller backed by SQLite and HTTP staging.
+  final DownloadsController? downloadsController;
 
   /// Initial theme mode before the user selects a different appearance.
   final ThemeMode initialThemeMode;
@@ -97,6 +103,7 @@ class _MelodicaAppState extends State<MelodicaApp> {
         themeMode: _themeMode,
         onThemeModeChanged: _setThemeMode,
         libraryController: widget.libraryController,
+        downloadsController: widget.downloadsController,
       ),
     );
   }
