@@ -169,25 +169,10 @@ class _RecordingMediaStorageGateway implements MediaStorageGateway {
 
   /// Mimics MediaStore `track.mp3` -> `track (1).mp3` collision resolution.
   String _resolveCollision(String desiredFileName) {
-    final Set<String> existing = watchedFiles
-        .map((ScannedAudioFile file) => file.fileName.toLowerCase())
-        .toSet();
-    if (!existing.contains(desiredFileName.toLowerCase())) {
-      return desiredFileName;
-    }
-
-    final int dotIndex = desiredFileName.lastIndexOf('.');
-    final String base =
-        dotIndex > 0 ? desiredFileName.substring(0, dotIndex) : desiredFileName;
-    final String ext = dotIndex > 0 ? desiredFileName.substring(dotIndex) : '';
-    int counter = 1;
-    while (true) {
-      final String candidate = '$base ($counter)$ext';
-      if (!existing.contains(candidate.toLowerCase())) {
-        return candidate;
-      }
-      counter++;
-    }
+    return resolveUniqueDownloadFileName(
+      desiredFileName,
+      existingFileNames: watchedFiles.map((ScannedAudioFile f) => f.fileName),
+    );
   }
 }
 

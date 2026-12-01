@@ -74,6 +74,47 @@ String sanitizeDownloadFileName(
   return '$sanitizedBase$sanitizedExt';
 }
 
+/// Resolves a collision-safe filename from [desiredFileName] against
+/// [existingFileNames] using case-insensitive matching.
+///
+/// Sanitizes illegal filesystem characters via [sanitizeDownloadFileName]
+/// before checking for collisions, then appends ` (1)`, ` (2)`, etc. before
+/// the file extension (for example `track.mp3` -> `track (1).mp3`) until a
+/// unique name is found.
+String resolveUniqueDownloadFileName(
+  String desiredFileName, {
+  required Iterable<String> existingFileNames,
+  String fallback = 'downloaded_track.mp3',
+}) {
+  final String sanitized = sanitizeDownloadFileName(
+    desiredFileName,
+    fallback: fallback,
+  );
+  final Set<String> normalizedExisting = <String>{
+    for (final String name in existingFileNames) name.trim().toLowerCase(),
+  };
+
+  if (!normalizedExisting.contains(sanitized.toLowerCase())) {
+    return sanitized;
+  }
+
+  final int dotIndex = sanitized.lastIndexOf('.');
+  final bool hasExtension = dotIndex > 0 && dotIndex < sanitized.length - 1;
+  final String baseName = hasExtension
+      ? sanitized.substring(0, dotIndex)
+      : sanitized;
+  final String extension = hasExtension ? sanitized.substring(dotIndex) : '';
+
+  int counter = 1;
+  while (true) {
+    final String candidate = '$baseName ($counter)$extension';
+    if (!normalizedExisting.contains(candidate.toLowerCase())) {
+      return candidate;
+    }
+    counter += 1;
+  }
+}
+
 /// Formats [duration] into `m:ss` or `h:mm:ss` for download preview surfaces.
 String formatDownloadDuration(Duration duration) {
   final int totalSeconds = duration.inSeconds;
