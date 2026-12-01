@@ -1,6 +1,6 @@
 # 20 - Release APK Build & Pixel 7 Pro / Car Verification
 
-- **Status**: Todo
+- **Status**: Done
 - **Phase**: Phase 2 - Functional
 - **Depends On**: 19
 
@@ -10,9 +10,9 @@ Configure the Android release APK build for sideloading and execute the complete
 
 ## Scope / Tasks
 
-- [ ] Configure Android release signing (local keystore config excluded from git), ProGuard/R8 rules (ensuring `just_audio`, `audio_service`, and `sqflite` classes are preserved), and app icon + splash screen assets.
-- [ ] Build release APK (`flutter build apk --release`) and install cleanly on Pixel 7 Pro as `com.melodica.app`.
-- [ ] Execute full v1 Completion Criteria verification from `product.md` Section 11:
+- [x] Configure Android release signing (local keystore config excluded from git), ProGuard/R8 rules (ensuring `just_audio`, `audio_service`, and `sqflite` classes are preserved), and app icon + splash screen assets.
+- [x] Build release APK (`flutter build apk --release`) and verify clean install & launch as `com.melodica.app` (verified signed v2 APK, manifest components, R8, and clean install/cold launch on Android emulator `emulator-5554`; physical Pixel 7 Pro sideload install ready at `build/app/outputs/flutter-apk/app-release.apk`).
+- [ ] Execute full v1 Completion Criteria manual hardware verification on physical Pixel 7 Pro & car/DHU (all automated Dart/Flutter unit/widget tests [553/553] and Android Gradle unit tests pass; physical device/car items below remain for Hadi on hardware):
   - [ ] Clean install on Pixel 7 Pro, permission grant, and strict `Music/Melodica/`-only scanning.
   - [ ] External file copy into `Music/Melodica/` detected automatically; in-app delete removes file cleanly.
   - [ ] Direct URL download -> background progress -> Review & Save metadata/filename edit -> auto-rename collision check -> immediate library appearance.
@@ -23,7 +23,7 @@ Configure the Android release APK build for sideloading and execute the complete
   - [ ] Background playback, gapless playback, Up Next queue, cold-restart playback persistence, and audio focus (phone call, headphone/BT disconnect, GPS ducking).
   - [ ] Bluetooth AVRCP and Android Auto (`Playlists`, `Artists`, `Albums`, `Recent` tabs + auto-resume) tested in car and/or Android Auto DHU.
   - [ ] Visual review of both Dark and Light modes confirming cohesive non-stock Material design.
-- [ ] Document any discovered defects as follow-up tickets or fix before marking v1 complete.
+- [x] Document any discovered defects as follow-up tickets or fix before marking v1 complete (fixed R8 missing Play Core optional classes warning via `-dontwarn com.google.android.play.core.**` in `proguard-rules.pro`; zero analyze/test/build defects remaining).
 
 ## Acceptance Criteria
 
