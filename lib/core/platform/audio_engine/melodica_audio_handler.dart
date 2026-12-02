@@ -25,6 +25,7 @@ class MelodicaAudioHandler extends BaseAudioHandler
     this._sourceResolver = const AudioSourceResolver(),
     this._stateMapper = const AudioServiceStateMapper(),
     AudioSessionAdapter? sessionAdapter,
+    this.browseDelegate,
     this.onPlaybackFailure,
   }) : _player = player ?? JustAudioPlayerAdapter() {
     _focusManager = AudioFocusManager(
@@ -54,6 +55,7 @@ class MelodicaAudioHandler extends BaseAudioHandler
   final List<Track> _tracks = <Track>[];
   final List<StreamSubscription<dynamic>> _subscriptions =
       <StreamSubscription<dynamic>>[];
+  Future<void>? _pendingAutoResumeFuture;
   int _consecutiveDecodeFailures = 0;
 
   /// Live playback position stream from the underlying audio player.
@@ -247,9 +249,30 @@ class MelodicaAudioHandler extends BaseAudioHandler
   }
 
   @override
+  Future<void> prepare() async {
+    if (_tracks.isEmpty) {
+      await _ensureQueueRestored();
+    }
+
+    if (_tracks.isNotEmpty) {
+      _syncQueueMetadata();
+    } else {
+      _broadcastPlaybackState();
+    }
+  }
+
+  @override
+  Future<void> prepareFromMediaId(
+    String mediaId, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    await prepare();
+  }
+
+  @override
   Future<void> play() async {
     if (_tracks.isEmpty) {
-      await browseDelegate?.onCarAutoResumeRequested();
+      await _ensureQueueRestored();
 
       if (_tracks.isEmpty) {
         _broadcastPlaybackState();
@@ -591,6 +614,38 @@ class MelodicaAudioHandler extends BaseAudioHandler
     _subscriptions.clear();
     await _focusManager.dispose();
     await _player.dispose();
+  }
+
+  /// Coalesces concurrent cold-start queue restoration requests from back-to-back
+  /// Android Auto `prepare()` and `play()` callbacks.
+  Future<void> _ensureQueueRestored() async {
+    if (_tracks.isNotEmpty) {
+      return;
+    }
+
+    final Future<void>? inFlight = _pendingAutoResumeFuture;
+
+    if (inFlight != null) {
+      await inFlight;
+      return;
+    }
+
+    final MediaBrowseCatalogDelegate? delegate = browseDelegate;
+
+    if (delegate == null) {
+      return;
+    }
+
+    final Future<void> restoreTask = delegate.onCarAutoResumeRequested();
+    _pendingAutoResumeFuture = restoreTask;
+
+    try {
+      await restoreTask;
+    } finally {
+      if (identical(_pendingAutoResumeFuture, restoreTask)) {
+        _pendingAutoResumeFuture = null;
+      }
+    }
   }
 
   /// Returns the effective index order matching the engine's shuffle state.

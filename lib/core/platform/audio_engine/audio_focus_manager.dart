@@ -124,6 +124,7 @@ class AudioFocusManager {
   StreamSubscription<AudioInterruptionEvent>? _interruptionSubscription;
   StreamSubscription<void>? _becomingNoisySubscription;
   StreamSubscription<AudioDevicesChangedEvent>? _devicesChangedSubscription;
+  Future<void>? _initializingFuture;
   bool _initialized = false;
   bool _resumeAfterInterruption = false;
   bool _isDucked = false;
@@ -138,6 +139,27 @@ class AudioFocusManager {
       return;
     }
 
+    final Future<void>? inFlight = _initializingFuture;
+
+    if (inFlight != null) {
+      await inFlight;
+      return;
+    }
+
+    final Future<void> initTask = _performInitialize();
+    _initializingFuture = initTask;
+
+    try {
+      await initTask;
+    } finally {
+      if (identical(_initializingFuture, initTask)) {
+        _initializingFuture = null;
+      }
+    }
+  }
+
+  /// Performs one-time audio session configuration and listener registration.
+  Future<void> _performInitialize() async {
     final AudioSessionConfiguration musicConfig =
         const AudioSessionConfiguration.music().copyWith(
           androidWillPauseWhenDucked: false,

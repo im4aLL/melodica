@@ -10,9 +10,17 @@ import 'audio_session_controller.dart';
 import 'melodica_audio_handler.dart';
 
 /// Factory signature for creating or registering a [MelodicaAudioHandler].
+///
+/// Implementations should wire [browseDelegate] into the handler and invoke
+/// [onHandlerCreated] before completing platform service registration so queued
+/// cold-start Android Auto callbacks (`getChildren`, `prepare`, `play`) can
+/// resolve the browse catalog and call back into the session controller without
+/// racing or deadlocking.
 typedef MelodicaAudioHandlerInitializer = Future<MelodicaAudioHandler> Function(
-  void Function(AudioPlaybackFailure failure) onPlaybackFailure,
-);
+  void Function(AudioPlaybackFailure failure) onPlaybackFailure, {
+  MediaBrowseCatalogDelegate? browseDelegate,
+  void Function(MelodicaAudioHandler handler)? onHandlerCreated,
+});
 
 /// Android/native [AudioSessionController] backed by `just_audio`,
 /// `audio_service` (foreground service + media notification + headset buttons),
@@ -113,21 +121,48 @@ class JustAudioSessionController implements AudioSessionController {
     try {
       final MelodicaAudioHandler handler = await _handlerInitializer(
         _emitFailure,
+        browseDelegate: browseDelegate,
+        onHandlerCreated: (MelodicaAudioHandler created) {
+          if (_isDisposed) {
+            return;
+          }
+
+          if (browseDelegate != null) {
+            created.browseDelegate = browseDelegate;
+          }
+
+          _bindHandler(created);
+        },
       );
-      handler.browseDelegate = browseDelegate;
-      await handler.initializeFocus();
+
+      if (browseDelegate != null) {
+        handler.browseDelegate = browseDelegate;
+      }
 
       if (_isDisposed) {
+        await _detachHandlerListeners();
+        _handler = null;
         await handler.dispose();
         completer.complete();
         return;
       }
 
-      _handler = handler;
-      _attachHandlerListeners(handler);
+      _bindHandler(handler);
+      await handler.initializeFocus();
+
+      if (_isDisposed) {
+        await _detachHandlerListeners();
+        _handler = null;
+        await handler.dispose();
+        completer.complete();
+        return;
+      }
+
       _syncStateFromHandler();
       completer.complete();
     } catch (error) {
+      await _detachHandlerListeners();
+      _handler = null;
       _initializationError = error;
       _emitFailure(
         AudioPlaybackFailure(
@@ -346,10 +381,19 @@ class JustAudioSessionController implements AudioSessionController {
 
   /// Registers [MelodicaAudioHandler] with `audio_service` foreground service.
   static Future<MelodicaAudioHandler> _defaultHandlerInitializer(
-    void Function(AudioPlaybackFailure failure) onPlaybackFailure,
-  ) {
+    void Function(AudioPlaybackFailure failure) onPlaybackFailure, {
+    MediaBrowseCatalogDelegate? browseDelegate,
+    void Function(MelodicaAudioHandler handler)? onHandlerCreated,
+  }) {
     return AudioService.init<MelodicaAudioHandler>(
-      builder: () => MelodicaAudioHandler(onPlaybackFailure: onPlaybackFailure),
+      builder: () {
+        final MelodicaAudioHandler handler = MelodicaAudioHandler(
+          browseDelegate: browseDelegate,
+          onPlaybackFailure: onPlaybackFailure,
+        );
+        onHandlerCreated?.call(handler);
+        return handler;
+      },
       config: const AudioServiceConfig(
         androidNotificationChannelId: notificationChannelId,
         androidNotificationChannelName: notificationChannelName,
@@ -368,6 +412,28 @@ class JustAudioSessionController implements AudioSessionController {
         },
       ),
     );
+  }
+
+  /// Binds [handler] as the active handler and attaches stream listeners once.
+  void _bindHandler(MelodicaAudioHandler handler) {
+    if (identical(_handler, handler)) {
+      return;
+    }
+
+    _handler = handler;
+    _attachHandlerListeners(handler);
+  }
+
+  /// Cancels any active stream subscriptions attached to [_handler].
+  Future<void> _detachHandlerListeners() async {
+    await _playbackStateSub?.cancel();
+    await _queueSub?.cancel();
+    await _mediaItemSub?.cancel();
+    await _positionSub?.cancel();
+    _playbackStateSub = null;
+    _queueSub = null;
+    _mediaItemSub = null;
+    _positionSub = null;
   }
 
   /// Ensures the audio handler is initialized before executing a command.

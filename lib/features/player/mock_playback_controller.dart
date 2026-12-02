@@ -97,14 +97,18 @@ class MockPlaybackController extends ChangeNotifier {
              artworkCacheService: artworkCacheService,
              clock: clock,
            ),
-       _state = const PlaybackQueueState(
-         currentTrackId: null,
-         queueTrackIds: <String>[],
-         position: Duration.zero,
-         isPlaying: false,
-         isShuffleEnabled: false,
-         repeatMode: PlaybackRepeatMode.off,
-       ),
+       _state =
+           _audioSessionController.currentState.currentTrackId != null ||
+               _audioSessionController.currentState.queueTrackIds.isNotEmpty
+           ? _audioSessionController.currentState
+           : const PlaybackQueueState(
+               currentTrackId: null,
+               queueTrackIds: <String>[],
+               position: Duration.zero,
+               isPlaying: false,
+               isShuffleEnabled: false,
+               repeatMode: PlaybackRepeatMode.off,
+             ),
        _persistenceCoordinator = playbackStateRepository != null
            ? PlaybackStatePersistenceCoordinator(
                repository: playbackStateRepository,

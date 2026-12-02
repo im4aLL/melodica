@@ -467,7 +467,11 @@ void main() {
         'initializer', () async {
       int attempts = 0;
       final JustAudioSessionController controller = JustAudioSessionController(
-        handlerInitializer: (onPlaybackFailure) async {
+        handlerInitializer: (
+          onPlaybackFailure, {
+          browseDelegate,
+          onHandlerCreated,
+        }) async {
           attempts++;
           throw StateError('service unavailable');
         },

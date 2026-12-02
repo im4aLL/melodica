@@ -728,7 +728,15 @@ void main() {
         sessionAdapter: focusAdapter,
       );
       sessionController = JustAudioSessionController(
-        handlerInitializer: (_) async => handler,
+        handlerInitializer: (
+          _, {
+          browseDelegate,
+          onHandlerCreated,
+        }) async {
+          handler.browseDelegate = browseDelegate;
+          onHandlerCreated?.call(handler);
+          return handler;
+        },
       );
       catalog = CarMediaBrowseCatalog(
         trackRepository: trackRepository,
@@ -917,6 +925,127 @@ void main() {
         await handler.skipToPrevious();
         await Future<void>.delayed(Duration.zero);
         expect(handler.mediaItem.value?.id, 't1');
+      },
+    );
+
+    test(
+      'prepare() hydrates persisted queue metadata without starting playback '
+      'and coalesces with a concurrent play() call',
+      () async {
+        final Track t1 = _buildCarTrack(
+          id: 't1',
+          title: 'Nightcall',
+          artist: 'Kavinsky',
+          album: 'OutRun',
+          duration: const Duration(minutes: 4, seconds: 18),
+        );
+        await trackRepository.upsertTracks(<Track>[t1]);
+        await playbackStateRepository.savePlaybackState(
+          PersistedPlaybackState(
+            currentTrackId: 't1',
+            queueTrackIds: const <String>['t1'],
+            position: const Duration(seconds: 30),
+            isShuffleEnabled: false,
+            repeatMode: PlaybackRepeatMode.off,
+            updatedAt: DateTime.utc(2026, 4, 15, 10, 0),
+          ),
+        );
+
+        await handler.prepare();
+        expect(handler.mediaItem.value?.id, 't1');
+        expect(handler.mediaItem.value?.title, 'Nightcall');
+        expect(player.playing, isFalse);
+        expect(player.position, const Duration(seconds: 30));
+
+        // Reset to idle and fire prepare() + play() concurrently as Android Auto
+        // head units do on vehicle connect.
+        await handler.stop();
+        await Future.wait<void>(<Future<void>>[
+          handler.prepare(),
+          handler.play(),
+        ]);
+
+        expect(player.playing, isTrue);
+        expect(handler.mediaItem.value?.id, 't1');
+        expect(handler.playbackState.value.playing, isTrue);
+      },
+    );
+
+    test(
+      'queued cold-start Android Auto callbacks flushed inside AudioService.init '
+      'resolve recent items and auto-resume playback without deadlocking',
+      () async {
+        final Track t1 = _buildCarTrack(
+          id: 't1',
+          title: 'Sunset Drive',
+          artist: 'The Midnight',
+          album: 'Endless Summer',
+          duration: const Duration(minutes: 4, seconds: 42),
+        );
+        await trackRepository.upsertTracks(<Track>[t1]);
+        await playbackStateRepository.savePlaybackState(
+          PersistedPlaybackState(
+            currentTrackId: 't1',
+            queueTrackIds: const <String>['t1'],
+            position: const Duration(seconds: 45),
+            isShuffleEnabled: false,
+            repeatMode: PlaybackRepeatMode.off,
+            updatedAt: DateTime.utc(2026, 4, 15, 10, 0),
+          ),
+        );
+
+        final _CarTestPlayerAdapter coldPlayer = _CarTestPlayerAdapter();
+        final _GrantingAudioSessionAdapter coldFocus =
+            _GrantingAudioSessionAdapter();
+        late MelodicaAudioHandler coldHandler;
+        late List<MediaItem> flushedRecentItems;
+
+        final JustAudioSessionController coldSession =
+            JustAudioSessionController(
+              handlerInitializer: (
+                onPlaybackFailure, {
+                browseDelegate,
+                onHandlerCreated,
+              }) async {
+                coldHandler = MelodicaAudioHandler(
+                  player: coldPlayer,
+                  sessionAdapter: coldFocus,
+                  browseDelegate: browseDelegate,
+                  onPlaybackFailure: onPlaybackFailure,
+                );
+                onHandlerCreated?.call(coldHandler);
+
+                // Simulate AudioServicePlugin.invokePendingMethods() flushing
+                // queued Android Auto calls BEFORE AudioService.init returns.
+                flushedRecentItems = await coldHandler.getChildren(
+                  CarBrowseNodeIds.recentRoot,
+                );
+                await coldHandler.prepare();
+                await coldHandler.play();
+
+                return coldHandler;
+              },
+            );
+        final CarMediaBrowseCatalog coldCatalog = CarMediaBrowseCatalog(
+          trackRepository: trackRepository,
+          playlistRepository: playlistRepository,
+          playbackStateRepository: playbackStateRepository,
+          sessionController: coldSession,
+        );
+
+        try {
+          await coldSession.initialize(browseDelegate: coldCatalog);
+
+          expect(flushedRecentItems, hasLength(1));
+          expect(flushedRecentItems.single.id, CarBrowseNodeIds.resumeLast);
+          expect(flushedRecentItems.single.title, 'Sunset Drive');
+          expect(coldPlayer.playing, isTrue);
+          expect(coldHandler.mediaItem.value?.id, 't1');
+          expect(coldSession.currentState.currentTrackId, 't1');
+          expect(coldSession.currentState.isPlaying, isTrue);
+        } finally {
+          await coldSession.dispose();
+        }
       },
     );
   });

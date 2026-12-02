@@ -34,6 +34,29 @@ Future<void> main() async {
   final AppSettingsRepository settingsRepository = AppSettingsRepository(
     database,
   );
+  final TrackRepository trackRepository = TrackRepository(database);
+  final PlaylistRepository playlistRepository = PlaylistRepository(database);
+  final PlaybackStateRepository playbackStateRepository =
+      PlaybackStateRepository(database);
+  final DownloadRepository downloadRepository = DownloadRepository(database);
+  final JustAudioSessionController audioSessionController =
+      JustAudioSessionController();
+  final CarMediaBrowseCatalog carBrowseCatalog = CarMediaBrowseCatalog(
+    trackRepository: trackRepository,
+    playlistRepository: playlistRepository,
+    playbackStateRepository: playbackStateRepository,
+    sessionController: audioSessionController,
+  );
+
+  // Start AudioService initialization as early as possible so queued cold-start
+  // Android Auto commands (`getChildren("recent")`, `prepare`, `play`) flush
+  // without waiting on unrelated UI startup work.
+  final Future<void> audioInitFuture = audioSessionController
+      .initialize(browseDelegate: carBrowseCatalog)
+      .catchError((Object error) {
+        debugPrint('AudioSessionController init deferred: $error');
+      });
+
   ThemeMode initialThemeMode = ThemeMode.dark;
 
   try {
@@ -42,11 +65,6 @@ Future<void> main() async {
     debugPrint('Failed to hydrate persisted theme mode: $error');
   }
 
-  final TrackRepository trackRepository = TrackRepository(database);
-  final PlaylistRepository playlistRepository = PlaylistRepository(database);
-  final PlaybackStateRepository playbackStateRepository =
-      PlaybackStateRepository(database);
-  final DownloadRepository downloadRepository = DownloadRepository(database);
   final AndroidMediaStorageGateway mediaStorageGateway =
       AndroidMediaStorageGateway();
   final AndroidMetadataService metadataService = AndroidMetadataService();
@@ -72,20 +90,8 @@ Future<void> main() async {
     metadataService: metadataService,
     artworkCacheService: artworkCacheService,
   );
-  final JustAudioSessionController audioSessionController =
-      JustAudioSessionController();
-  final CarMediaBrowseCatalog carBrowseCatalog = CarMediaBrowseCatalog(
-    trackRepository: trackRepository,
-    playlistRepository: playlistRepository,
-    playbackStateRepository: playbackStateRepository,
-    sessionController: audioSessionController,
-  );
 
-  try {
-    await audioSessionController.initialize(browseDelegate: carBrowseCatalog);
-  } catch (error) {
-    debugPrint('AudioSessionController init deferred: $error');
-  }
+  await audioInitFuture;
 
   final MockPlaybackController playbackController = MockPlaybackController.live(
     trackRepository: trackRepository,
