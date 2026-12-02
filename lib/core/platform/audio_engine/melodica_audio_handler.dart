@@ -301,17 +301,35 @@ class MelodicaAudioHandler extends BaseAudioHandler
       return;
     }
 
-    try {
-      await _player.play();
-    } catch (error, stackTrace) {
-      _handlePlayerStreamError(error, stackTrace, resumeOnAdvance: true);
+    if (_player.processingState == ProcessingState.completed) {
+      final List<int> order = _effectiveOrder();
+      final int restartIndex = order.isNotEmpty ? order.first : 0;
+      await _player.seek(Duration.zero, index: restartIndex);
     }
+
+    _startPlayerPlayback();
   }
 
   @override
   Future<void> pause() async {
     _focusManager.clearPendingResume();
     await _player.pause();
+  }
+
+  @override
+  Future<void> click([MediaButton button = MediaButton.media]) async {
+    switch (button) {
+      case MediaButton.media:
+        if (_player.playing) {
+          await pause();
+        } else {
+          await play();
+        }
+      case MediaButton.next:
+        await skipToNext();
+      case MediaButton.previous:
+        await skipToPrevious();
+    }
   }
 
   @override
@@ -334,7 +352,11 @@ class MelodicaAudioHandler extends BaseAudioHandler
   @override
   Future<void> skipToNext() async {
     if (_tracks.isEmpty) {
-      return;
+      await _ensureQueueRestored();
+
+      if (_tracks.isEmpty) {
+        return;
+      }
     }
 
     final List<int> order = _effectiveOrder();
@@ -356,16 +378,22 @@ class MelodicaAudioHandler extends BaseAudioHandler
     }
 
     await _player.seek(Duration.zero, index: targetPlaylistIndex);
+    _syncQueueMetadata();
   }
 
   @override
   Future<void> skipToPrevious() async {
     if (_tracks.isEmpty) {
-      return;
+      await _ensureQueueRestored();
+
+      if (_tracks.isEmpty) {
+        return;
+      }
     }
 
     if (_player.position > previousRestartThreshold) {
       await _player.seek(Duration.zero);
+      _broadcastPlaybackState();
       return;
     }
 
@@ -374,15 +402,18 @@ class MelodicaAudioHandler extends BaseAudioHandler
 
     if (posInOrder > 0) {
       await _player.seek(Duration.zero, index: order[posInOrder - 1]);
+      _syncQueueMetadata();
       return;
     }
 
     if (_player.loopMode == LoopMode.all) {
       await _player.seek(Duration.zero, index: order.last);
+      _syncQueueMetadata();
       return;
     }
 
     await _player.seek(Duration.zero);
+    _broadcastPlaybackState();
   }
 
   @override
@@ -685,6 +716,31 @@ class MelodicaAudioHandler extends BaseAudioHandler
     );
   }
 
+  /// Starts player output without awaiting `just_audio`'s playback-completion
+  /// future, which otherwise stays pending until playback pauses, stops, or
+  /// reaches the end of the queue.
+  void _startPlayerPlayback({bool resumeOnAdvance = true}) {
+    try {
+      final Future<void> playFuture = _player.play();
+      _broadcastPlaybackState();
+      unawaited(
+        playFuture.catchError((Object error, StackTrace stackTrace) {
+          _handlePlayerStreamError(
+            error,
+            stackTrace,
+            resumeOnAdvance: resumeOnAdvance,
+          );
+        }),
+      );
+    } catch (error, stackTrace) {
+      _handlePlayerStreamError(
+        error,
+        stackTrace,
+        resumeOnAdvance: resumeOnAdvance,
+      );
+    }
+  }
+
   /// Resumes playback when transient audio focus loss ends.
   Future<void> _resumeFromFocus() async {
     if (_tracks.isEmpty) {
@@ -694,11 +750,7 @@ class MelodicaAudioHandler extends BaseAudioHandler
     final bool granted = await _focusManager.activate();
 
     if (granted) {
-      try {
-        await _player.play();
-      } catch (error, stackTrace) {
-        _handlePlayerStreamError(error, stackTrace, resumeOnAdvance: true);
-      }
+      _startPlayerPlayback();
     }
   }
 
@@ -830,7 +882,7 @@ class MelodicaAudioHandler extends BaseAudioHandler
       await _player.seek(Duration.zero, index: nextIndex);
 
       if (shouldResume && !_player.playing) {
-        await _player.play();
+        _startPlayerPlayback(resumeOnAdvance: shouldResume);
       }
     } catch (error, stackTrace) {
       _handlePlayerStreamError(

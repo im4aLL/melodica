@@ -4,13 +4,16 @@ import 'dart:math' as math;
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:melodica/app/melodica_app.dart';
 import 'package:melodica/core/models/playback_state.dart';
 import 'package:melodica/core/models/track.dart';
 import 'package:melodica/core/platform/audio_engine/audio_engine_models.dart';
 import 'package:melodica/core/platform/audio_engine/audio_focus_manager.dart';
+import 'package:melodica/core/platform/audio_engine/audio_player_adapter.dart';
 import 'package:melodica/core/platform/audio_engine/audio_source_resolver.dart';
 import 'package:melodica/core/platform/audio_engine/just_audio_session_controller.dart';
+import 'package:melodica/core/platform/audio_engine/melodica_audio_handler.dart';
 import 'package:melodica/features/player/mock_playback_controller.dart';
 import 'package:melodica/features/player/playback_engine_bridge.dart';
 
@@ -88,6 +91,8 @@ AudioDevice _buildAudioDevice({
   required String id,
   bool isInput = false,
   bool isOutput = true,
+  // ignore: experimental_member_use
+  AudioDeviceType type = AudioDeviceType.bluetoothA2dp,
 }) {
   return AudioDevice(
     id: id,
@@ -97,7 +102,7 @@ AudioDevice _buildAudioDevice({
     // The pinned audio_session version marks AudioDeviceType experimental
     // while the device-change contract exercised here is stable.
     // ignore: experimental_member_use
-    type: AudioDeviceType.bluetoothA2dp,
+    type: type,
   );
 }
 
@@ -887,4 +892,376 @@ void main() {
       await sub.cancel();
     });
   });
+
+  group('AudioFocusManager route handoff protection', () {
+    late _FakeAudioSessionAdapter adapter;
+    late AudioFocusManager manager;
+    late bool playing;
+    late int pauseCount;
+
+    setUp(() async {
+      adapter = _FakeAudioSessionAdapter();
+      playing = true;
+      pauseCount = 0;
+      manager = AudioFocusManager(
+        isPlaying: () => playing,
+        onPause: () async {
+          playing = false;
+          pauseCount++;
+        },
+        onResume: () async {
+          playing = true;
+        },
+        onSetVolume: (_) async {},
+        sessionAdapter: adapter,
+      );
+      await manager.initialize();
+    });
+
+    tearDown(() async {
+      await manager.dispose();
+      await adapter.dispose();
+    });
+
+    test(
+      'does not pause on audio route handoff when a new output device is added',
+      () async {
+        adapter.devicesChangedController.add(
+          AudioDevicesChangedEvent(
+            devicesAdded: <AudioDevice>{
+              _buildAudioDevice(
+                id: 'car-audio',
+                // ignore: experimental_member_use
+                type: AudioDeviceType.carAudio,
+              ),
+            },
+            devicesRemoved: <AudioDevice>{
+              _buildAudioDevice(id: 'bt-a2dp'),
+            },
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(playing, isTrue);
+        expect(pauseCount, 0);
+      },
+    );
+
+    test(
+      'ignores Bluetooth SCO telephony output removal without pausing music',
+      () async {
+        adapter.devicesChangedController.add(
+          AudioDevicesChangedEvent(
+            devicesRemoved: <AudioDevice>{
+              _buildAudioDevice(
+                id: 'bt-sco',
+                // ignore: experimental_member_use
+                type: AudioDeviceType.bluetoothSco,
+              ),
+            },
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(playing, isTrue);
+        expect(pauseCount, 0);
+      },
+    );
+  });
+
+  group('MelodicaAudioHandler third-party controls', () {
+    test(
+      'loadTracks(autoPlay: true) and play() return promptly even when '
+      'player.play() stays pending until pause, and click()/skip controls work',
+      () async {
+        final _BlockingPlayPlayerAdapter player = _BlockingPlayPlayerAdapter();
+        final _FakeAudioSessionAdapter focus = _FakeAudioSessionAdapter();
+        final MelodicaAudioHandler handler = MelodicaAudioHandler(
+          player: player,
+          sessionAdapter: focus,
+        );
+        final List<Track> tracks = <Track>[
+          _buildTrack(
+            id: 't1',
+            fileName: 'one.mp3',
+            contentUri: 'content://media/external/audio/media/1',
+          ),
+          _buildTrack(
+            id: 't2',
+            fileName: 'two.mp3',
+            contentUri: 'content://media/external/audio/media/2',
+          ),
+        ];
+
+        try {
+          // Real just_audio AudioPlayer.play() does not complete until pause().
+          await handler
+              .loadTracks(tracks, autoPlay: true)
+              .timeout(const Duration(seconds: 1));
+
+          expect(player.playing, isTrue);
+          expect(handler.mediaItem.value?.id, 't1');
+          expect(handler.playbackState.value.playing, isTrue);
+
+          // Hardware media button Next -> skips to track 2.
+          await handler.click(MediaButton.next);
+          expect(handler.mediaItem.value?.id, 't2');
+          expect(player.currentIndex, 1);
+
+          // Hardware media button Play/Pause -> pauses live playback.
+          await handler.click(MediaButton.media);
+          expect(player.playing, isFalse);
+
+          // Hardware media button Play/Pause -> resumes without blocking.
+          await handler
+              .click(MediaButton.media)
+              .timeout(const Duration(seconds: 1));
+          expect(player.playing, isTrue);
+
+          // Hardware media button Previous -> steps back to track 1.
+          await handler.click(MediaButton.previous);
+          expect(handler.mediaItem.value?.id, 't1');
+          expect(player.currentIndex, 0);
+
+          // Playing after completion restarts from 0:00.
+          player.processingState = ProcessingState.completed;
+          player.playing = false;
+          player.position = const Duration(minutes: 3, seconds: 20);
+          await handler.play().timeout(const Duration(seconds: 1));
+          expect(player.position, Duration.zero);
+          expect(player.playing, isTrue);
+        } finally {
+          await handler.dispose();
+          await focus.dispose();
+        }
+      },
+    );
+
+    test(
+      'skipToNext() restores persisted queue on cold start when empty',
+      () async {
+        final _BlockingPlayPlayerAdapter player = _BlockingPlayPlayerAdapter();
+        final _FakeAudioSessionAdapter focus = _FakeAudioSessionAdapter();
+        late MelodicaAudioHandler handler;
+        final List<Track> tracks = <Track>[
+          _buildTrack(
+            id: 't1',
+            fileName: 'one.mp3',
+            contentUri: 'content://media/external/audio/media/1',
+          ),
+          _buildTrack(
+            id: 't2',
+            fileName: 'two.mp3',
+            contentUri: 'content://media/external/audio/media/2',
+          ),
+        ];
+        handler = MelodicaAudioHandler(
+          player: player,
+          sessionAdapter: focus,
+          browseDelegate: _TestRestoreDelegate(
+            onRestore: () => handler.loadTracks(tracks, autoPlay: false),
+          ),
+        );
+
+        try {
+          await handler.skipToNext();
+          expect(handler.loadedTracks, hasLength(2));
+          expect(handler.mediaItem.value?.id, 't2');
+        } finally {
+          await handler.dispose();
+          await focus.dispose();
+        }
+      },
+    );
+  });
+}
+
+/// Fake [AudioPlayerAdapter] whose [play] future stays pending until [pause] or
+/// [stop], matching `just_audio`'s real `AudioPlayer.play()` contract.
+class _BlockingPlayPlayerAdapter implements AudioPlayerAdapter {
+  final StreamController<PlaybackEvent> _playbackEventController =
+      StreamController<PlaybackEvent>.broadcast();
+  final StreamController<int?> _currentIndexController =
+      StreamController<int?>.broadcast();
+  final StreamController<bool> _playingController =
+      StreamController<bool>.broadcast();
+  final StreamController<bool> _shuffleController =
+      StreamController<bool>.broadcast();
+  final StreamController<LoopMode> _loopController =
+      StreamController<LoopMode>.broadcast();
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
+
+  Completer<void>? _activePlayCompleter;
+
+  @override
+  bool playing = false;
+
+  @override
+  Duration position = Duration.zero;
+
+  @override
+  Duration bufferedPosition = Duration.zero;
+
+  @override
+  double speed = 1.0;
+
+  @override
+  int? currentIndex;
+
+  @override
+  ProcessingState processingState = ProcessingState.idle;
+
+  @override
+  LoopMode loopMode = LoopMode.off;
+
+  @override
+  bool shuffleModeEnabled = false;
+
+  @override
+  List<int>? effectiveIndices;
+
+  @override
+  Stream<PlaybackEvent> get playbackEventStream =>
+      _playbackEventController.stream;
+
+  @override
+  Stream<int?> get currentIndexStream => _currentIndexController.stream;
+
+  @override
+  Stream<bool> get playingStream => _playingController.stream;
+
+  @override
+  Stream<bool> get shuffleModeEnabledStream => _shuffleController.stream;
+
+  @override
+  Stream<LoopMode> get loopModeStream => _loopController.stream;
+
+  @override
+  Stream<Duration> get positionStream => _positionController.stream;
+
+  @override
+  Future<Duration?> setAudioSources(
+    List<AudioSource> children, {
+    int? initialIndex,
+    Duration? initialPosition,
+    bool preload = true,
+    ShuffleOrder? shuffleOrder,
+  }) async {
+    effectiveIndices = List<int>.generate(children.length, (int i) => i);
+    currentIndex = children.isEmpty ? null : (initialIndex ?? 0);
+    position = initialPosition ?? Duration.zero;
+    processingState = children.isEmpty
+        ? ProcessingState.idle
+        : ProcessingState.ready;
+    _playbackEventController.add(PlaybackEvent());
+    return null;
+  }
+
+  @override
+  Future<void> play() {
+    playing = true;
+    _playingController.add(true);
+    _playbackEventController.add(PlaybackEvent());
+    _activePlayCompleter = Completer<void>();
+    return _activePlayCompleter!.future;
+  }
+
+  @override
+  Future<void> pause() async {
+    playing = false;
+    _playingController.add(false);
+    _playbackEventController.add(PlaybackEvent());
+    if (_activePlayCompleter != null && !_activePlayCompleter!.isCompleted) {
+      _activePlayCompleter!.complete();
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    playing = false;
+    processingState = ProcessingState.idle;
+    position = Duration.zero;
+    if (_activePlayCompleter != null && !_activePlayCompleter!.isCompleted) {
+      _activePlayCompleter!.complete();
+    }
+  }
+
+  @override
+  Future<void> seek(Duration? position, {int? index}) async {
+    if (position != null) {
+      this.position = position;
+    }
+
+    if (index != null) {
+      currentIndex = index;
+      _currentIndexController.add(index);
+    }
+
+    if (processingState == ProcessingState.completed) {
+      processingState = ProcessingState.ready;
+    }
+
+    _playbackEventController.add(PlaybackEvent());
+  }
+
+  @override
+  Future<void> setShuffleModeEnabled(bool enabled) async {
+    shuffleModeEnabled = enabled;
+    _shuffleController.add(enabled);
+  }
+
+  @override
+  Future<void> shuffle() async {}
+
+  @override
+  Future<void> setLoopMode(LoopMode mode) async {
+    loopMode = mode;
+    _loopController.add(mode);
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {}
+
+  @override
+  Future<void> insertAudioSource(int index, AudioSource audioSource) async {}
+
+  @override
+  Future<void> addAudioSource(AudioSource audioSource) async {}
+
+  @override
+  Future<void> moveAudioSource(int currentIndex, int newIndex) async {}
+
+  @override
+  Future<void> removeAudioSourceAt(int index) async {}
+
+  @override
+  Future<void> dispose() async {
+    if (_activePlayCompleter != null && !_activePlayCompleter!.isCompleted) {
+      _activePlayCompleter!.complete();
+    }
+    await _playbackEventController.close();
+    await _currentIndexController.close();
+    await _playingController.close();
+    await _shuffleController.close();
+    await _loopController.close();
+    await _positionController.close();
+  }
+}
+
+/// Minimal [MediaBrowseCatalogDelegate] for cold-start skip restoration tests.
+class _TestRestoreDelegate implements MediaBrowseCatalogDelegate {
+  const _TestRestoreDelegate({required this.onRestore});
+
+  final Future<void> Function() onRestore;
+
+  @override
+  Future<List<MediaBrowseNode>> getChildren(String parentNodeId) async =>
+      const <MediaBrowseNode>[];
+
+  @override
+  Future<void> playFromMediaId(String mediaId) async {}
+
+  @override
+  Future<void> onCarAutoResumeRequested() => onRestore();
 }

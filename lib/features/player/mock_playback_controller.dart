@@ -896,8 +896,15 @@ class MockPlaybackController extends ChangeNotifier {
       return false;
     }
 
+    final PlaybackQueueState liveState =
+        _audioSessionController?.currentState ?? _state;
+    final PlaybackQueueState effectiveState =
+        liveState.currentTrackId != null || liveState.queueTrackIds.isNotEmpty
+        ? liveState
+        : _state;
+
     return coordinator.restore(
-      currentState: _state,
+      currentState: effectiveState,
       resolveTracks: _catalog.resolveTracksForRestore,
       applyRestored: _applyRestoredPlan,
     );
@@ -1002,6 +1009,12 @@ class MockPlaybackController extends ChangeNotifier {
     final AudioSessionController? session = _audioSessionController;
 
     if (session != null) {
+      final PlaybackQueueState liveState = session.currentState;
+      if (liveState.currentTrackId != null ||
+          liveState.queueTrackIds.isNotEmpty) {
+        return;
+      }
+
       await session.loadQueue(
         plan.queue,
         initialIndex: plan.initialIndex,
