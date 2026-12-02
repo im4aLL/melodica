@@ -155,7 +155,7 @@ class JustAudioPlayerAdapter implements AudioPlayerAdapter {
           AudioPlayer(
             handleInterruptions: false,
             androidApplyAudioAttributes: true,
-            handleAudioSessionActivation: true,
+            handleAudioSessionActivation: false,
           );
 
   final AudioPlayer _player;

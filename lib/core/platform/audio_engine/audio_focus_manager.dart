@@ -267,13 +267,23 @@ class AudioFocusManager {
     }
   }
 
-  /// Pauses playback when a Bluetooth or wired audio output device disconnects.
+  /// Pauses playback when a Bluetooth or wired audio output device disconnects
+  /// without an accompanying output route handoff (e.g. connecting to Android
+  /// Auto or switching between Bluetooth profiles).
   Future<void> _handleDevicesChanged(AudioDevicesChangedEvent event) async {
-    final bool removedOutputDevice = event.devicesRemoved.any(
+    final bool addedOutputDevice = event.devicesAdded.any(
       (AudioDevice device) => device.isOutput,
     );
 
-    if (!removedOutputDevice) {
+    if (addedOutputDevice) {
+      return;
+    }
+
+    final bool removedMediaOutput = event.devicesRemoved.any(
+      (AudioDevice device) => device.isOutput && _isMediaListeningOutput(device),
+    );
+
+    if (!removedMediaOutput) {
       return;
     }
 
@@ -282,5 +292,40 @@ class AudioFocusManager {
     if (_isPlaying()) {
       await _onPause();
     }
+  }
+
+  /// Returns `true` when [device] represents an external media listening output
+  /// whose removal should pause playback (excluding telephony/SCO/built-in
+  /// transient route switches).
+  // ignore: experimental_member_use
+  static bool _isMediaListeningOutput(AudioDevice device) {
+    // ignore: experimental_member_use
+    return switch (device.type) {
+      // ignore: experimental_member_use
+      AudioDeviceType.wiredHeadset ||
+      // ignore: experimental_member_use
+      AudioDeviceType.wiredHeadphones ||
+      // ignore: experimental_member_use
+      AudioDeviceType.bluetoothA2dp ||
+      // ignore: experimental_member_use
+      AudioDeviceType.bluetoothLe ||
+      // ignore: experimental_member_use
+      AudioDeviceType.usbAudio ||
+      // ignore: experimental_member_use
+      AudioDeviceType.carAudio ||
+      // ignore: experimental_member_use
+      AudioDeviceType.lineAnalog ||
+      // ignore: experimental_member_use
+      AudioDeviceType.lineDigital ||
+      // ignore: experimental_member_use
+      AudioDeviceType.auxLine ||
+      // ignore: experimental_member_use
+      AudioDeviceType.hdmi ||
+      // ignore: experimental_member_use
+      AudioDeviceType.hdmiArc ||
+      // ignore: experimental_member_use
+      AudioDeviceType.hearingAid => true,
+      _ => false,
+    };
   }
 }

@@ -399,8 +399,8 @@ class JustAudioSessionController implements AudioSessionController {
         androidNotificationChannelName: notificationChannelName,
         androidNotificationChannelDescription:
             'Playback controls for Melodica local music library',
-        androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: false,
         artDownscaleWidth: 512,
         artDownscaleHeight: 512,
         androidBrowsableRootExtras: <String, dynamic>{
