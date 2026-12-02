@@ -1278,3 +1278,124 @@
     display: none;
   }
 }
+
+/* Scroll-Driven Parallax (Native CSS, Progressive Enhancement) */
+@keyframes parallax-exit {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 var(--parallax-to, 0px);
+  }
+}
+
+@keyframes parallax-drift {
+  from {
+    translate: 0 var(--parallax-from, 0px);
+  }
+  to {
+    translate: 0 var(--parallax-to, 0px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .hero {
+      view-timeline: --hero-parallax block;
+    }
+
+    .hero__copy {
+      --parallax-to: -16px;
+      animation: parallax-exit linear both;
+      animation-timeline: --hero-parallax;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    .hero-device--primary {
+      --parallax-to: -42px;
+      animation: parallax-exit linear both;
+      animation-timeline: --hero-parallax;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    .hero-device--secondary {
+      --parallax-to: 42px;
+      animation: parallax-exit linear both;
+      animation-timeline: --hero-parallax;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    .tabs-gallery {
+      view-timeline: --tabs-parallax block;
+    }
+
+    .tab-showcase {
+      animation: parallax-drift linear both;
+      animation-timeline: --tabs-parallax;
+      animation-range: entry 0% exit 100%;
+    }
+
+    .tab-showcase:nth-child(1) {
+      --parallax-from: 18px;
+      --parallax-to: -18px;
+    }
+
+    .tab-showcase:nth-child(2) {
+      --parallax-from: 46px;
+      --parallax-to: -24px;
+    }
+
+    .tab-showcase:nth-child(3) {
+      --parallax-from: 24px;
+      --parallax-to: -18px;
+    }
+
+    .tab-showcase:nth-child(4) {
+      --parallax-from: 52px;
+      --parallax-to: -28px;
+    }
+
+    .car-unit {
+      --parallax-from: 28px;
+      --parallax-to: -20px;
+      animation: parallax-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+
+    .close-grid {
+      view-timeline: --close-parallax block;
+    }
+
+    .close-copy {
+      --parallax-from: 12px;
+      --parallax-to: -10px;
+      animation: parallax-drift linear both;
+      animation-timeline: --close-parallax;
+      animation-range: entry 0% exit 100%;
+    }
+
+    .dl-slot {
+      --parallax-from: 36px;
+      --parallax-to: -24px;
+      animation: parallax-drift linear both;
+      animation-timeline: --close-parallax;
+      animation-range: entry 0% exit 100%;
+    }
+
+    @media (max-width: 40rem) {
+      .hero-device--primary {
+        --parallax-to: -20px;
+      }
+
+      .hero-device--secondary {
+        --parallax-to: 20px;
+      }
+
+      .tab-showcase:nth-child(n) {
+        --parallax-from: 16px;
+        --parallax-to: -12px;
+      }
+    }
+  }
+}
