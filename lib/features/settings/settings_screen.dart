@@ -53,8 +53,8 @@ class SettingsScreen extends StatefulWidget {
   /// Watched local storage directory displayed in the Library section.
   static const String watchedFolderPath = 'Music/Melodica/';
 
-  /// Current v1 application version matching `pubspec.yaml`.
-  static const String appVersion = '1.0.0';
+  /// Current application version matching `pubspec.yaml`.
+  static const String appVersion = '1.1.0';
 
   /// Official Melodica project website URL.
   static const String websiteUrl = 'https://melodica.habibhadi.com';

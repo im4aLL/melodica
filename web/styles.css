@@ -1,5 +1,5 @@
-@import url("./tokens.css");
-@import url("./base.css");
+@import url("./tokens.css?v=1.1.0");
+@import url("./base.css?v=1.1.0");
 
 /* Skip link */
 .skip {
